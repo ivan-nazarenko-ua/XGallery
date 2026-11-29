@@ -1,1 +1,36 @@
+#include <winver.h>
+
 IDI_ICON1 ICON "xgallery.ico"
+
+// Program version: keep in step with MyAppVersion in xgallery.iss and VERSION in CMakeLists.txt.
+#define XG_VERSION     1,3,2,0
+#define XG_VERSION_STR "1.3.2"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     XG_VERSION
+PRODUCTVERSION  XG_VERSION
+FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+FILEFLAGS       0
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "Ivan Nazarenko"
+            VALUE "FileDescription",  "XGallery - photo and video archive manager"
+            VALUE "FileVersion",      XG_VERSION_STR
+            VALUE "InternalName",     "XGallery"
+            VALUE "LegalCopyright",   "Copyright (c) 2026 Ivan Nazarenko, MIT License"
+            VALUE "OriginalFilename", "XGallery.exe"
+            VALUE "ProductName",      "XGallery"
+            VALUE "ProductVersion",   XG_VERSION_STR
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END
