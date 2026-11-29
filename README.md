@@ -442,6 +442,10 @@ portable copy can be updated the same way). It creates no shortcuts and no unins
 register the program in Windows: to remove it, delete its folder. For a silent install, add
 `/PORTABLE` (and `/DIR="folder"`) to the installer's command line.
 
+The same page is where the full version is installed either for you only (the default, no administrator
+rights needed) or for all users of the computer (into Program Files): the installer then asks for
+administrator rights and continues in a new window, in the same language.
+
 You can also make a portable version by hand: put your database from AppData, or simply an empty file
 `xgallery.sqlite`, next to the exe. In portable mode:
 

@@ -36,9 +36,11 @@ DisableDirPage=no
 ; The portable version is only unpacked: no uninstaller, no entry in "Apps", nothing in the registry.
 Uninstallable=not IsPortable
 ; The license page is chosen per language in [Languages].
-; Install for the current user by default (no UAC on install or uninstall); the dialog below still offers "all users".
+; Install for the current user by default (no UAC on install or uninstall). "All users" is a choice on the
+; "Installation type" page (Setup restarts itself elevated with /ALLUSERS), not Inno's own dialog: that one
+; comes before the language dialog and the type page, and asks it for the portable version too.
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
+PrivilegesRequiredOverridesAllowed=commandline
 OutputDir={#SourcePath}build
 OutputBaseFilename=xgallery-setup
 SetupIconFile={#SourcePath}\xgallery.ico
@@ -51,7 +53,7 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"; LicenseFile: "{#S
 Name: "ukrainian"; MessagesFile: "compiler:Languages\Ukrainian.isl"; LicenseFile: "{#SourcePath}licenses\INSTALLER-LICENSE.uk.txt"
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked; Check: not IsPortable
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Check: not IsPortable
 
 [Files]
 Source: "{#SourcePath}build\dist\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
@@ -73,12 +75,18 @@ ukrainian.InstallTypeCaption=Тип встановлення
 english.InstallTypeDescription=Which version of XGallery do you want?
 french.InstallTypeDescription=Quelle version de XGallery voulez-vous ?
 ukrainian.InstallTypeDescription=Яку версію XGallery встановити?
-english.InstallTypeSubCaption=The full version keeps its database in your profile (AppData). The portable version keeps it next to the program, so it can be put in any folder, e.g. on a USB stick, and is not registered in Windows (to remove it, just delete its folder).
-french.InstallTypeSubCaption=La version complète garde sa base dans votre profil (AppData). La version portable la garde à côté du programme : elle peut donc aller dans n'importe quel dossier, par exemple sur une clé USB, et n'est pas enregistrée dans Windows (pour la supprimer, il suffit d'effacer son dossier).
-ukrainian.InstallTypeSubCaption=Повна версія зберігає базу у вашому профілі (AppData). Портабл-версія зберігає її поруч із програмою, тому її можна покласти в будь-яку папку, наприклад на флешку, і вона не реєструється у Windows (щоб її видалити, достатньо видалити її папку).
-english.InstallTypeFull=Full version (recommended)
-french.InstallTypeFull=Version complète (recommandée)
-ukrainian.InstallTypeFull=Повна версія (рекомендовано)
+english.InstallTypeSubCaption=The full version keeps its database in your profile (AppData); it can be installed for you only or, with administrator rights, for all users of this computer (in Program Files). The portable version keeps it next to the program, so it can be put in any folder, e.g. on a USB stick, and is not registered in Windows (to remove it, just delete its folder).
+french.InstallTypeSubCaption=La version complète garde sa base dans votre profil (AppData) ; elle peut être installée pour vous seul ou, avec des droits d'administrateur, pour tous les utilisateurs de cet ordinateur (dans Program Files). La version portable la garde à côté du programme : elle peut donc aller dans n'importe quel dossier, par exemple sur une clé USB, et n'est pas enregistrée dans Windows (pour la supprimer, il suffit d'effacer son dossier).
+ukrainian.InstallTypeSubCaption=Повна версія зберігає базу у вашому профілі (AppData); її можна встановити лише для себе або, з правами адміністратора, для всіх користувачів цього комп'ютера (у Program Files). Портабл-версія зберігає її поруч із програмою, тому її можна покласти в будь-яку папку, наприклад на флешку, і вона не реєструється у Windows (щоб її видалити, достатньо видалити її папку).
+english.InstallTypeFull=Full version for me only (recommended)
+french.InstallTypeFull=Version complète pour moi seul (recommandée)
+ukrainian.InstallTypeFull=Повна версія лише для мене (рекомендовано)
+english.InstallTypeAllUsers=Full version for all users (administrator rights needed)
+french.InstallTypeAllUsers=Version complète pour tous les utilisateurs (droits d'administrateur requis)
+ukrainian.InstallTypeAllUsers=Повна версія для всіх користувачів (потрібні права адміністратора)
+english.ElevationFailed=Could not start the installer with administrator rights:%n%n%1
+french.ElevationFailed=Impossible de lancer l'installateur avec des droits d'administrateur :%n%n%1
+ukrainian.ElevationFailed=Не вдалося запустити інсталятор з правами адміністратора:%n%n%1
 english.InstallTypePortable=Portable version (for a USB stick or any folder)
 french.InstallTypePortable=Version portable (pour une clé USB ou n'importe quel dossier)
 ukrainian.InstallTypePortable=Портабл-версія (для флешки або будь-якої папки)
@@ -104,31 +112,109 @@ ukrainian.DeleteUserDataFailed=Деякі файли не вдалося вид�
 [Code]
 const
   PortableDbName = 'xgallery.sqlite';
+  // Options of the "Installation type" page.
+  TypeForMe = 0;
+  TypeForAll = 1;
+  TypePortable = 2;
+  // The key Inno writes for an installed (uninstallable) copy; the GUID must match AppId.
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{D3392DFF-4865-4362-A3D7-DC5CF115248E}_is1';
+  SE_ERR_ACCESSDENIED = 5; // ShellExecute's answer when the UAC prompt is declined
 
 var
   InstallTypePage: TInputOptionWizardPage;
   WasPortable: Boolean;
   FullDir: String;
+  Restarted: Boolean;
+
+// ShellExec refuses to start Setup itself before the installation, so the API is called directly.
+function ShellExecute(hwnd: HWND; lpOperation, lpFile, lpParameters, lpDirectory: String;
+  nShowCmd: Integer): THandle; external 'ShellExecuteW@shell32.dll stdcall';
 
 // The program runs in portable mode when xgallery.sqlite lies next to its exe
 // (database.cpp, Db::databasePath); an empty file is enough, the schema is created at start.
 function IsPortable: Boolean;
 begin
-  Result := (InstallTypePage <> nil) and (InstallTypePage.SelectedValueIndex = 1);
+  Result := (InstallTypePage <> nil) and (InstallTypePage.SelectedValueIndex = TypePortable);
+end;
+
+// /PORTABLE (or /PORTABLE=1) on the command line. {param:} alone sees only the "=value" form.
+function PortableParam: Boolean;
+var
+  I: Integer;
+begin
+  Result := ExpandConstant('{param:portable|0}') <> '0';
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/PORTABLE') = 0 then
+      Result := True;
 end;
 
 procedure InitializeWizard;
 begin
-  InstallTypePage := CreateInputOptionPage(wpLicense,
+  // After wpWelcome (which is disabled) = the first page, before the license.
+  InstallTypePage := CreateInputOptionPage(wpWelcome,
     CustomMessage('InstallTypeCaption'), CustomMessage('InstallTypeDescription'),
     CustomMessage('InstallTypeSubCaption'), True, False);
   InstallTypePage.Add(CustomMessage('InstallTypeFull'));
+  InstallTypePage.Add(CustomMessage('InstallTypeAllUsers'));
   InstallTypePage.Add(CustomMessage('InstallTypePortable'));
   // /PORTABLE on the command line picks the portable version (also for /SILENT installs).
-  if ExpandConstant('{param:portable|0}') <> '0' then
-    InstallTypePage.SelectedValueIndex := 1
+  if PortableParam then
+    InstallTypePage.SelectedValueIndex := TypePortable
+  // /ALLUSERS (also from the restart below): the page is skipped.
+  else if IsAdminInstallMode then
+    InstallTypePage.SelectedValueIndex := TypeForAll
+  // An update of a copy installed only for all users. Not in silent installs: they never ask for elevation.
+  else if not WizardSilent and RegKeyExists(HKLM64, UninstallKey) and not RegKeyExists(HKCU, UninstallKey) then
+    InstallTypePage.SelectedValueIndex := TypeForAll
   else
-    InstallTypePage.SelectedValueIndex := 0;
+    InstallTypePage.SelectedValueIndex := TypeForMe;
+end;
+
+// Starts this installer again with administrator rights and /ALLUSERS, in the same language
+// (no language dialog) and with the same /DIR=. False if it didn't start (UAC declined, error).
+function RestartForAllUsers: Boolean;
+var
+  Params: String;
+  Code: Integer;
+begin
+  Params := '/ALLUSERS /LANG=' + ActiveLanguage;
+  if ExpandConstant('{param:dir|}') <> '' then
+    Params := Params + ' /DIR="' + ExpandConstant('{param:dir|}') + '"';
+  Code := ShellExecute(WizardForm.Handle, 'runas', ExpandConstant('{srcexe}'), Params, '', SW_SHOWNORMAL);
+  Result := Code > 32;
+  if not Result and (Code <> SE_ERR_ACCESSDENIED) then
+    MsgBox(FmtMessage(CustomMessage('ElevationFailed'), [SysErrorMessage(Code)]), mbError, MB_OK);
+end;
+
+// Switching the type swaps the suggested folder; the other one is remembered.
+// A folder given by /DIR= is kept.
+procedure UpdateSuggestedDir;
+begin
+  if ExpandConstant('{param:dir|}') <> '' then
+    WasPortable := IsPortable
+  else if IsPortable and not WasPortable then
+  begin
+    FullDir := WizardForm.DirEdit.Text;
+    WizardForm.DirEdit.Text := ExpandConstant('{userdocs}\') + CustomMessage('PortableDirName');
+  end
+  else if not IsPortable and WasPortable then
+    WizardForm.DirEdit.Text := FullDir;
+  WasPortable := IsPortable;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  // In administrative install mode the choice is already made (/ALLUSERS, maybe with /PORTABLE).
+  Result := (PageID = InstallTypePage.ID) and IsAdminInstallMode;
+  if Result then
+    UpdateSuggestedDir;
+end;
+
+procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
+begin
+  // The elevated copy has taken over: close without "Exit Setup?".
+  if Restarted then
+    Confirm := False;
 end;
 
 function IsInside(const Dir, Parent: String): Boolean;
@@ -144,18 +230,21 @@ begin
   Result := True;
   if CurPageID = InstallTypePage.ID then
   begin
-    // Switching the type swaps the suggested folder; the other one is remembered.
-    // A folder given by /DIR= is kept (NextButtonClick runs in silent installs too).
-    if ExpandConstant('{param:dir|}') <> '' then
-      WasPortable := IsPortable
-    else if IsPortable and not WasPortable then
+    // "For all users" needs administrator rights, which a running process can't get:
+    // a new elevated copy of Setup continues from the license page, this one closes.
+    // Declined UAC = stay on the page.
+    if (InstallTypePage.SelectedValueIndex = TypeForAll) and not IsAdminInstallMode then
     begin
-      FullDir := WizardForm.DirEdit.Text;
-      WizardForm.DirEdit.Text := ExpandConstant('{userdocs}\') + CustomMessage('PortableDirName');
-    end
-    else if not IsPortable and WasPortable then
-      WizardForm.DirEdit.Text := FullDir;
-    WasPortable := IsPortable;
+      Result := False;
+      if RestartForAllUsers then
+      begin
+        Restarted := True;
+        WizardForm.Close;
+      end;
+      Exit;
+    end;
+    // NextButtonClick runs in silent installs too.
+    UpdateSuggestedDir;
   end
   else if CurPageID = wpSelectDir then
   begin

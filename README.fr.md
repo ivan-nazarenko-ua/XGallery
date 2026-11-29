@@ -510,6 +510,11 @@ crée ni raccourcis ni programme de désinstallation et n'enregistre pas le prog
 supprimer, effacez son dossier. Pour une installation silencieuse, ajoutez `/PORTABLE` (et
 `/DIR="dossier"`) à la ligne de commande de l'installateur.
 
+C'est aussi sur cette page que la version complète s'installe soit pour vous seul (par défaut, sans
+droits d'administrateur), soit pour tous les utilisateurs de l'ordinateur (dans Program Files) :
+l'installateur demande alors les droits d'administrateur et continue dans une nouvelle fenêtre, dans la
+même langue.
+
 Vous pouvez aussi faire une version portable à la main : placez à côté de l'exe votre base venant
 d'AppData, ou simplement un fichier vide `xgallery.sqlite`. En mode portable :
 
