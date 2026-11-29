@@ -435,7 +435,14 @@ be read and the gallery file with the same path stay as they are.
 The program looks for the database `xgallery.sqlite` next to its exe first, and if it isn't
 there, in `%APPDATA%\Nova30\XGallery\`.
 
-To make a portable version, put your database from AppData, or simply an empty file
+The easiest way to get a portable version is the installer: on its "Installation type" page choose
+"Portable version", then any folder (for example on a USB stick). The installer then only unpacks the
+program there and creates an empty `xgallery.sqlite` next to the exe (an existing one is kept, so a
+portable copy can be updated the same way). It creates no shortcuts and no uninstaller, and doesn't
+register the program in Windows: to remove it, delete its folder. For a silent install, add
+`/PORTABLE` (and `/DIR="folder"`) to the installer's command line.
+
+You can also make a portable version by hand: put your database from AppData, or simply an empty file
 `xgallery.sqlite`, next to the exe. In portable mode:
 
 - the window title says **[Portable]**; in normal mode it says **[Full]**;

@@ -31,6 +31,10 @@ ArchitecturesInstallIn64BitMode=x64compatible
 ; Uncomment the following line to use a 64-bit installer.
 ;SetupArchitecture=x64
 DisableProgramGroupPage=yes
+; Always show the folder page: the portable version may go anywhere (e.g. a USB stick).
+DisableDirPage=no
+; The portable version is only unpacked: no uninstaller, no entry in "Apps", nothing in the registry.
+Uninstallable=not IsPortable
 ; The license page is chosen per language in [Languages].
 ; Install for the current user by default (no UAC on install or uninstall); the dialog below still offers "all users".
 PrivilegesRequired=lowest
@@ -47,7 +51,7 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"; LicenseFile: "{#S
 Name: "ukrainian"; MessagesFile: "compiler:Languages\Ukrainian.isl"; LicenseFile: "{#SourcePath}licenses\INSTALLER-LICENSE.uk.txt"
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked; Check: not IsPortable
 
 [Files]
 Source: "{#SourcePath}build\dist\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
@@ -56,13 +60,40 @@ Source: "{#SourcePath}licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversi
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files.
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Check: not IsPortable
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon; Check: not IsPortable
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#DoubleAmp(MyAppName)}}"; Flags: nowait postinstall skipifsilent
 
 [CustomMessages]
+english.InstallTypeCaption=Installation type
+french.InstallTypeCaption=Type d'installation
+ukrainian.InstallTypeCaption=Тип встановлення
+english.InstallTypeDescription=Which version of XGallery do you want?
+french.InstallTypeDescription=Quelle version de XGallery voulez-vous ?
+ukrainian.InstallTypeDescription=Яку версію XGallery встановити?
+english.InstallTypeSubCaption=The full version keeps its database in your profile (AppData). The portable version keeps it next to the program, so it can be put in any folder, e.g. on a USB stick, and is not registered in Windows (to remove it, just delete its folder).
+french.InstallTypeSubCaption=La version complète garde sa base dans votre profil (AppData). La version portable la garde à côté du programme : elle peut donc aller dans n'importe quel dossier, par exemple sur une clé USB, et n'est pas enregistrée dans Windows (pour la supprimer, il suffit d'effacer son dossier).
+ukrainian.InstallTypeSubCaption=Повна версія зберігає базу у вашому профілі (AppData). Портабл-версія зберігає її поруч із програмою, тому її можна покласти в будь-яку папку, наприклад на флешку, і вона не реєструється у Windows (щоб її видалити, достатньо видалити її папку).
+english.InstallTypeFull=Full version (recommended)
+french.InstallTypeFull=Version complète (recommandée)
+ukrainian.InstallTypeFull=Повна версія (рекомендовано)
+english.InstallTypePortable=Portable version (for a USB stick or any folder)
+french.InstallTypePortable=Version portable (pour une clé USB ou n'importe quel dossier)
+ukrainian.InstallTypePortable=Портабл-версія (для флешки або будь-якої папки)
+english.PortableDirName=XGallery Portable
+french.PortableDirName=XGallery Portable
+ukrainian.PortableDirName=XGallery Portable
+english.PortableInProgramFiles=The portable version keeps its database in the program folder, but without administrator rights the program cannot write to "%1".%n%nChoose another folder?
+french.PortableInProgramFiles=La version portable garde sa base dans le dossier du programme, mais sans droits d'administrateur le programme ne peut pas écrire dans « %1 ».%n%nChoisir un autre dossier ?
+ukrainian.PortableInProgramFiles=Портабл-версія зберігає базу в папці програми, але без прав адміністратора програма не зможе писати в «%1».%n%nОбрати іншу папку?
+english.FullOverPortable=This folder already contains a portable database (xgallery.sqlite). While it lies there, the program runs as the portable version with that database.%n%nInstall into this folder anyway?
+french.FullOverPortable=Ce dossier contient déjà une base portable (xgallery.sqlite). Tant qu'elle s'y trouve, le programme fonctionne en version portable avec cette base.%n%nInstaller quand même dans ce dossier ?
+ukrainian.FullOverPortable=У цій папці вже є портабл-база (xgallery.sqlite). Поки вона там лежить, програма працюватиме як портабл-версія з цією базою.%n%nВсе одно встановити в цю папку?
+english.PortableDbFailed=Could not create the database file:%n%n%1%n%nThe program will run as the full version. Create an empty file xgallery.sqlite next to XGallery.exe to make it portable.
+french.PortableDbFailed=Impossible de créer le fichier de base :%n%n%1%n%nLe programme fonctionnera en version complète. Créez un fichier vide xgallery.sqlite à côté de XGallery.exe pour le rendre portable.
+ukrainian.PortableDbFailed=Не вдалося створити файл бази:%n%n%1%n%nПрограма працюватиме як повна версія. Щоб зробити її портабл, створіть порожній файл xgallery.sqlite поруч із XGallery.exe.
 english.DeleteUserData=Also delete the XGallery data?%n%n%1%n%nIt holds the galleries database (tags, collections, ratings, download profiles, settings) and the thumbnail cache. Your photos and their folders are not touched.%n%nKeep it if you are going to install XGallery again.
 french.DeleteUserData=Supprimer aussi les données de XGallery ?%n%n%1%n%nCe dossier contient la base des galeries (tags, collections, notes, profils de téléchargement, paramètres) et le cache des miniatures. Vos photos et leurs dossiers ne sont pas touchés.%n%nGardez-le si vous comptez réinstaller XGallery.
 ukrainian.DeleteUserData=Видалити також дані XGallery?%n%n%1%n%nТам база галерей (теги, колекції, рейтинги, профілі завантаження, налаштування) і кеш мініатюр. Самі фото та їхні папки не зачіпаються.%n%nЗалиште, якщо збираєтеся встановити XGallery знову.
@@ -71,6 +102,86 @@ french.DeleteUserDataFailed=Certains fichiers n'ont pas pu être supprimés (XGa
 ukrainian.DeleteUserDataFailed=Деякі файли не вдалося видалити (можливо, XGallery ще запущена?):%n%n%1
 
 [Code]
+const
+  PortableDbName = 'xgallery.sqlite';
+
+var
+  InstallTypePage: TInputOptionWizardPage;
+  WasPortable: Boolean;
+  FullDir: String;
+
+// The program runs in portable mode when xgallery.sqlite lies next to its exe
+// (database.cpp, Db::databasePath); an empty file is enough, the schema is created at start.
+function IsPortable: Boolean;
+begin
+  Result := (InstallTypePage <> nil) and (InstallTypePage.SelectedValueIndex = 1);
+end;
+
+procedure InitializeWizard;
+begin
+  InstallTypePage := CreateInputOptionPage(wpLicense,
+    CustomMessage('InstallTypeCaption'), CustomMessage('InstallTypeDescription'),
+    CustomMessage('InstallTypeSubCaption'), True, False);
+  InstallTypePage.Add(CustomMessage('InstallTypeFull'));
+  InstallTypePage.Add(CustomMessage('InstallTypePortable'));
+  // /PORTABLE on the command line picks the portable version (also for /SILENT installs).
+  if ExpandConstant('{param:portable|0}') <> '0' then
+    InstallTypePage.SelectedValueIndex := 1
+  else
+    InstallTypePage.SelectedValueIndex := 0;
+end;
+
+function IsInside(const Dir, Parent: String): Boolean;
+begin
+  Result := (Parent <> '') and
+    (Pos(Uppercase(AddBackslash(Parent)), Uppercase(AddBackslash(Dir))) = 1);
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Dir: String;
+begin
+  Result := True;
+  if CurPageID = InstallTypePage.ID then
+  begin
+    // Switching the type swaps the suggested folder; the other one is remembered.
+    // A folder given by /DIR= is kept (NextButtonClick runs in silent installs too).
+    if ExpandConstant('{param:dir|}') <> '' then
+      WasPortable := IsPortable
+    else if IsPortable and not WasPortable then
+    begin
+      FullDir := WizardForm.DirEdit.Text;
+      WizardForm.DirEdit.Text := ExpandConstant('{userdocs}\') + CustomMessage('PortableDirName');
+    end
+    else if not IsPortable and WasPortable then
+      WizardForm.DirEdit.Text := FullDir;
+    WasPortable := IsPortable;
+  end
+  else if CurPageID = wpSelectDir then
+  begin
+    Dir := WizardForm.DirEdit.Text;
+    if IsPortable then
+    begin
+      if IsInside(Dir, ExpandConstant('{commonpf64}')) or IsInside(Dir, ExpandConstant('{commonpf32}')) then
+        Result := MsgBox(FmtMessage(CustomMessage('PortableInProgramFiles'), [Dir]),
+                         mbConfirmation, MB_YESNO) = IDNO;
+    end
+    else if FileExists(AddBackslash(Dir) + PortableDbName) then
+      Result := MsgBox(CustomMessage('FullOverPortable'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Db: String;
+begin
+  if (CurStep <> ssPostInstall) or not IsPortable then
+    Exit;
+  // Never touch an existing database (an update of a portable copy).
+  Db := ExpandConstant('{app}\') + PortableDbName;
+  if not FileExists(Db) and not SaveStringToFile(Db, '', False) then
+    SuppressibleMsgBox(FmtMessage(CustomMessage('PortableDbFailed'), [Db]), mbError, MB_OK, IDOK);
+end;
 // The program keeps its DB and thumbnail cache in %APPDATA%\<organization>\<application>
 // (main.cpp: Nova30 / XGallery). Ask about it after the program files are gone;
 // a silent uninstall keeps the data.
