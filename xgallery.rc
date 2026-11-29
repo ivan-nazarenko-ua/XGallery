@@ -3,8 +3,8 @@
 IDI_ICON1 ICON "xgallery.ico"
 
 // Program version: keep in step with MyAppVersion in xgallery.iss and VERSION in CMakeLists.txt.
-#define XG_VERSION     1,3,2,0
-#define XG_VERSION_STR "1.3.2"
+#define XG_VERSION     1,3,3,0
+#define XG_VERSION_STR "1.3.3"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION     XG_VERSION
