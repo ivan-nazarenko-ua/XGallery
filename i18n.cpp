@@ -15,7 +15,8 @@ QTranslator &appTranslator()
     return translator;
 }
 
-// Qt's own texts (standard buttons, file dialogs). Found next to the Qt installation;
+// Qt's own texts (standard buttons, file dialogs). Found in the translations folder next to the exe
+// (deployed) or of the Qt installation;
 // if a deployment has no translations folder they simply stay English.
 QTranslator &qtTranslator()
 {
@@ -52,7 +53,9 @@ void apply(const QString &code)
     QCoreApplication::removeTranslator(&qtTranslator());
 
     QLocale::setDefault(QLocale(lang)); // numbers and sizes ("4,8 MB") in the same language
-    if (qtTranslator().load(QStringLiteral("qtbase_") + lang,
+    // qt_<lang>.qm, not qtbase_: windeployqt ships only qt_*.qm (qtbase merged into it), while in
+    // the Qt installation qt_<lang>.qm is a meta catalogue that loads qtbase_<lang>.qm itself.
+    if (qtTranslator().load(QStringLiteral("qt_") + lang,
                             QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
         QCoreApplication::installTranslator(&qtTranslator());
     // Ukrainian is the source language: no translator needed.
