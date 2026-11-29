@@ -155,6 +155,20 @@ add_custom_target(XGalleryOtherFiles SOURCES
     README.fr.md
     LICENSE
     licenses/lgpl-3.0.txt
+    licenses/gpl-3.0.txt
+    licenses/GCC-exception-3.1.txt
+    licenses/winpthreads-COPYING.txt
+    licenses/MIT.txt
+    licenses/INSTALLER-LICENSE.txt
+    licenses/INSTALLER-LICENSE.uk.txt
+    licenses/INSTALLER-LICENSE.fr.txt
+    licenses/THIRD-PARTY-NOTICES.txt
+    licenses/xxHash-BSD-2-Clause.txt
+    BUILD.md
+    BUILD.uk.md
+    BUILD.fr.md
+    xgallery.iss
+    tools/gen_third_party_notices.py
     third_party/xxhash/LICENSE
     logo.svg
     flags/ua.svg

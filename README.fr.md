@@ -552,12 +552,25 @@ portable, les galeries sont sur le disque de la base, leurs fichiers comptent do
 AppData (disque C:), une galerie sur un autre disque ne remplit que son propre disque, mais l'ajout
 s'arrête quand même quand il ne reste que 30 Mo sur C:.
 
+## Construire l'installateur
+
+La construction de l'installateur Windows est décrite dans [BUILD.fr.md](BUILD.fr.md).
+
 ## Licence
 
 Ce projet est distribué sous la [licence MIT](LICENSE).
 
 ## Mentions relatives aux tiers et distribution
 
-- [Qt](https://www.qt.io/) — framework d'application ([LGPL v3](licenses/lgpl-3.0.txt))
+- [Qt](https://www.qt.io/) — framework d'application ([LGPL v3](licenses/lgpl-3.0.txt), qui
+  intègre la [GPL v3](licenses/gpl-3.0.txt)) ; liée dynamiquement, l'installateur contient les bibliothèques
+  officielles de Qt 6.8.1 sans modification
 - [xxHash](https://github.com/Cyan4973/xxHash) 0.8.3 — hachage des tags d'une collection
   ([BSD 2-Clause](third_party/xxhash/LICENSE))
+- Environnement d'exécution MinGW-w64 dans l'installateur — runtime GCC ([GPL v3](licenses/gpl-3.0.txt) avec la
+  [GCC Runtime Library Exception](licenses/GCC-exception-3.1.txt)), winpthreads ([MIT](licenses/winpthreads-COPYING.txt))
+
+Les bibliothèques intégrées à Qt (zlib, libpng, libjpeg-turbo, FreeType, HarfBuzz, PCRE2, SQLite et d'autres), leurs
+copyrights, leurs licences et le lien vers le code source de Qt figurent dans
+[licenses/THIRD-PARTY-NOTICES.txt](licenses/THIRD-PARTY-NOTICES.txt) ; l'installateur copie le dossier `licenses` à
+côté du programme.

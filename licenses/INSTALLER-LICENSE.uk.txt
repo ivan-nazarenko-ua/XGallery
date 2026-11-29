@@ -1,0 +1,43 @@
+﻿XGallery — інформація про ліцензії
+
+XGallery — вільна програма з відкритим кодом, яка розповсюджується за ліцензією MIT і містить сторонні компоненти, що розповсюджуються за їхніми власними відкритими ліцензіями.
+
+Вихідний код:
+https://github.com/ivan-nazarenko-ua/XGallery
+
+Цей дистрибутив містить стороннє програмне забезпечення:
+
+- Фреймворк Qt — GNU Lesser General Public License v3 (LGPL-3.0), яка включає GNU General Public License v3 (GPL-3.0).
+- Бібліотеки, вбудовані в Qt (zlib, libpng, libjpeg-turbo, FreeType, HarfBuzz, PCRE2, SQLite та інші), — за їхніми власними ліцензіями.
+- xxHash — ліцензія BSD 2-Clause.
+- Середовище виконання MinGW-w64: бібліотеки рантайму GCC — GPL-3.0 з винятком GCC Runtime Library Exception 3.1; winpthreads — ліцензія MIT.
+
+Тексти відповідних ліцензій і повідомлення про авторські права містяться в папці «licenses» у папці встановлення.
+
+Бібліотеки Qt підключаються динамічно. Користувачі можуть замінити їх сумісними зміненими версіями та користуватися всіма правами, які надає LGPL.
+
+Як отримати відповідний вихідний код, описано у файлі THIRD-PARTY-NOTICES.txt.
+
+Нижче — текст ліцензії MIT мовою оригіналу (англійською), офіційною мовою цієї ліцензії.
+
+MIT License
+
+Copyright (c) 2026 Ivan Nazarenko
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

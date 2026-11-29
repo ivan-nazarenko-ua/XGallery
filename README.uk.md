@@ -483,12 +483,24 @@ GIF, анімований WebP і багатосторінковий TIFF збе
 базою, тож їхні файли рахуються; з базою в AppData (диск C:) галерея на іншому диску заповнює лише свій
 диск, але додавання однаково зупиняється, коли на C: лишилось 30 МБ.
 
+## Збірка інсталятора
+
+Як зібрати інсталятор для Windows, описано в [BUILD.uk.md](BUILD.uk.md).
+
 ## Ліцензія
 
 Цей проєкт ліцензовано відповідно до [ліцензії MIT](LICENSE).
 
 ## Повідомлення третіх сторін і розповсюдження
 
-- [Qt](https://www.qt.io/) — фреймворк застосунку ([LGPL v3](licenses/lgpl-3.0.txt))
+- [Qt](https://www.qt.io/) — фреймворк застосунку ([LGPL v3](licenses/lgpl-3.0.txt), що включає
+  [GPL v3](licenses/gpl-3.0.txt)); підключається динамічно, інсталятор містить офіційні бібліотеки Qt 6.8.1 без змін
 - [xxHash](https://github.com/Cyan4973/xxHash) 0.8.3 — хеш тегів колекції
   ([BSD 2-Clause](third_party/xxhash/LICENSE))
+- Середовище виконання MinGW-w64 в інсталяторі — рантайм GCC ([GPL v3](licenses/gpl-3.0.txt) з
+  [GCC Runtime Library Exception](licenses/GCC-exception-3.1.txt)), winpthreads ([MIT](licenses/winpthreads-COPYING.txt))
+
+Бібліотеки, вбудовані в Qt (zlib, libpng, libjpeg-turbo, FreeType, HarfBuzz, PCRE2, SQLite та інші), їхні авторські
+права, ліцензії та посилання на вихідний код Qt наведено в
+[licenses/THIRD-PARTY-NOTICES.txt](licenses/THIRD-PARTY-NOTICES.txt); інсталятор копіює папку `licenses` поруч із
+програмою.
