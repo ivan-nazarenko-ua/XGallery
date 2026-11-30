@@ -9,6 +9,7 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <functional>
 #include <memory>
 
 #include "database.h"
@@ -47,11 +48,18 @@ public:
     explicit DownloadDialog(const Gallery &gallery, QWidget *parent = nullptr);
     ~DownloadDialog() override;
 
+    // As ImageMetaDialog::setConcealedTags: while showing hidden tags is off, the hidden tags of the list are out
+    // of view (still given to the files), hidden tags typed or pasted meanwhile stay in view.
+    void setConcealedTags(bool concealing, const QStringList &hiddenTags);
+    // Asked at the import: the hidden tags whose changes must not be saved now (empty while hidden tags are shown).
+    // The ones of them typed or pasted while concealing are not given to the files.
+    void setProtectedTags(std::function<QStringList()> protectedTags) { m_protectedTags = std::move(protectedTags); }
+
 signals:
     void filesAdded(); // the gallery got new files: the main window refreshes
     // Saved in the tag picker: the main window writes them (groupChanges: tag → group, 0 = none;
     // deleted: tags to delete from the whole gallery) and refreshes.
-    void galleryTagsEdited(const QHash<QString, qint64> &groupChanges, const QStringList &deleted);
+    void galleryTagsEdited(const QHash<QString, TagPlace> &groupChanges, const QStringList &deleted);
 
 public slots:
     void done(int result) override;
@@ -76,7 +84,7 @@ private:
     void copySelectedTags();
     void pasteTags();
     void refreshTags();
-    void keepPendingGroups(const QHash<QString, qint64> &changes); // the ones for tags not stored yet
+    void keepPendingGroups(const QHash<QString, TagPlace> &changes); // the ones for tags not stored yet
 
     // Downloading
     void startOrStop();
@@ -127,8 +135,14 @@ private:
     QPushButton *m_startButton;
 
     QStringList m_tags;
+    bool m_concealing = false;
+    QStringList m_hiddenTags;
+    QStringList m_concealedTags; // of m_tags, out of view while concealing
+    QStringList m_typedWhileConcealing;
+    std::function<QStringList()> m_protectedTags;
+    void applyConcealment();
     // Groups chosen for this window's tags the gallery doesn't have yet: applied once a download brings them in.
-    QHash<QString, qint64> m_pendingGroups;
+    QHash<QString, TagPlace> m_pendingGroups;
     QPointer<TagPickerDialog> m_picker;
 
     // The run

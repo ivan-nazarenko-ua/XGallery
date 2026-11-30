@@ -902,6 +902,16 @@ then the groups in this order. A tag is put into a group by right-clicking it in
         <source>Перейменувати групу</source>
         <translation>Rename group</translation>
     </message>
+    <message>
+        <source>Показувати приховані теги</source>
+        <translation>Show hidden tags</translation>
+    </message>
+    <message>
+        <source>Якщо вимкнено, пошук не знаходить жодного файлу, що має хоч один прихований тег.
+Тег приховують правим кліком у списку тегів. F12 перемикає це будь-де в програмі.</source>
+        <translation>When off, a search finds no file that has even one hidden tag.
+A tag is hidden with a right click in the tag list. F12 switches this anywhere in the program.</translation>
+    </message>
 </context>
 <context>
     <name>HttpFetcher</name>
@@ -2307,6 +2317,38 @@ Inside an open collection the files always go by name.</translation>
         <translation>Double click: search for this tag only (replaces &quot;Contains&quot;).
 Right click: choose where to add.</translation>
     </message>
+    <message>
+        <source>Прихований</source>
+        <translation>Hidden</translation>
+    </message>
+    <message>
+        <source>Приховані теги</source>
+        <translation>Hidden tags</translation>
+    </message>
+    <message>
+        <source>Пошук не знаходить файлів із цими тегами, коли показ прихованих тегів вимкнено (F12)</source>
+        <translation>A search finds no files with these tags while showing hidden tags is off (F12)</translation>
+    </message>
+    <message>
+        <source>Не вдалося змінити тег:
+%1</source>
+        <translation>Could not change the tag:
+%1</translation>
+    </message>
+    <message>
+        <source>Режим: всі теги</source>
+        <translation>Mode: all tags</translation>
+    </message>
+    <message>
+        <source>Режим: звичайні теги</source>
+        <translation>Mode: regular tags</translation>
+    </message>
+    <message>
+        <source>Не вдалося зберегти параметр галереї:
+%1</source>
+        <translation>Could not save the gallery setting:
+%1</translation>
+    </message>
 </context>
 <context>
     <name>Scanner</name>
@@ -2514,6 +2556,14 @@ To give it to all the files, type it into &quot;New tags&quot;.</translation>
         <translation>Are you sure you want to delete the tag &quot;%1&quot; from all files of the gallery?
 
 It will be deleted when you click &quot;Save&quot; in this window.</translation>
+    </message>
+    <message>
+        <source>Прихований</source>
+        <translation>Hidden</translation>
+    </message>
+    <message>
+        <source>Приховані теги</source>
+        <translation>Hidden tags</translation>
     </message>
 </context>
 </TS>

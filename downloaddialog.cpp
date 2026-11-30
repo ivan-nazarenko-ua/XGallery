@@ -543,7 +543,7 @@ void DownloadDialog::chooseTags()
         return;
     }
     // All gallery tags, plus the ones of this window the gallery doesn't have yet.
-    QList<TagSection> sections = Db::tagSections(m_gallery.id, Db::allTags(m_gallery.id));
+    QList<TagSection> sections = Db::shownTagSections(m_gallery.id, Db::allTags(m_gallery.id));
     QStringList known;
     for (const TagSection &section : std::as_const(sections))
         known << section.tags;
@@ -552,7 +552,7 @@ void DownloadDialog::chooseTags()
         if (!known.contains(tag))
             extra << tag;
     if (!extra.isEmpty()) {
-        if (sections.isEmpty() || sections.first().groupId != 0)
+        if (sections.isEmpty() || sections.first().groupId != 0 || sections.first().hidden)
             sections.prepend(TagSection{});
         sections.first().tags << extra;
         std::sort(sections.first().tags.begin(), sections.first().tags.end(), lessCaseInsensitive);
@@ -560,8 +560,12 @@ void DownloadDialog::chooseTags()
 
     m_picker = new TagPickerDialog(sections, m_tags, QStringList(), Db::tagCollectionCounts(m_gallery.id), this);
     m_picker->setTagGroups(Db::tagGroups(m_gallery.id), m_pendingGroups);
+    m_picker->setConcealHidden(m_concealing);
     m_picker->setAttribute(Qt::WA_DeleteOnClose);
     connect(m_picker, &QDialog::accepted, this, [this] {
+        for (const QString &tag : m_picker->typedWhileConcealing())
+            if (!m_typedWhileConcealing.contains(tag))
+                m_typedWhileConcealing << tag;
         for (const QString &tag : m_picker->addedTags())
             if (!m_tags.contains(tag))
                 m_tags << tag;
@@ -570,10 +574,11 @@ void DownloadDialog::chooseTags()
         const QStringList deleted = m_picker->deletedTags();
         for (const QString &tag : deleted)
             m_tags.removeAll(tag);
-        const QHash<QString, qint64> groupChanges = m_picker->groupChanges();
+        const QHash<QString, TagPlace> groupChanges = m_picker->groupChanges();
         if (!groupChanges.isEmpty() || !deleted.isEmpty())
             emit galleryTagsEdited(groupChanges, deleted);
         keepPendingGroups(groupChanges);
+        applyConcealment(); // tags just made hidden leave the list while concealing
         refreshTags();
     });
     m_picker->show();
@@ -613,17 +618,63 @@ void DownloadDialog::copySelectedTags()
 void DownloadDialog::pasteTags()
 {
     const QStringList pasted = Db::tagsFromText(QGuiApplication::clipboard()->text());
-    for (const QString &tag : pasted)
+    for (const QString &tag : pasted) {
         if (!m_tags.contains(tag))
             m_tags << tag;
+        if (m_concealing && !m_typedWhileConcealing.contains(tag))
+            m_typedWhileConcealing << tag;
+    }
     refreshTags();
 }
 
-void DownloadDialog::keepPendingGroups(const QHash<QString, qint64> &changes)
+void DownloadDialog::setConcealedTags(bool concealing, const QStringList &hiddenTags)
+{
+    m_hiddenTags = hiddenTags;
+    m_concealing = concealing;
+    if (concealing) {
+        applyConcealment();
+    } else {
+        for (const QString &tag : std::as_const(m_concealedTags))
+            if (!m_tags.contains(tag))
+                m_tags << tag;
+        m_concealedTags.clear();
+    }
+    if (m_picker) {
+        m_picker->setConcealHidden(concealing);
+        if (!concealing) // opened without the hidden tags
+            m_picker->addMissingTags(Db::shownTagSections(m_gallery.id, Db::allTags(m_gallery.id)));
+    }
+    refreshTags();
+}
+
+void DownloadDialog::applyConcealment()
+{
+    if (!m_concealing)
+        return;
+    QStringList hidden = m_hiddenTags;
+    for (auto it = m_pendingGroups.cbegin(); it != m_pendingGroups.cend(); ++it)
+        if (it.value().hidden)
+            hidden << it.key();
+    for (qsizetype i = m_tags.size() - 1; i >= 0; --i) {
+        const QString tag = m_tags.at(i);
+        if (!hidden.contains(tag) || m_typedWhileConcealing.contains(tag))
+            continue;
+        m_tags.removeAt(i);
+        if (!m_concealedTags.contains(tag))
+            m_concealedTags << tag;
+    }
+}
+
+void DownloadDialog::keepPendingGroups(const QHash<QString, TagPlace> &changes)
 {
     // Only tags of this window the gallery doesn't know: the stored ones got their group already.
     const QStringList stored = Db::allTags(m_gallery.id);
-    m_pendingGroups.clear();
+    // Concealed tags were not in the picker: they keep theirs.
+    QHash<QString, TagPlace> kept;
+    for (auto it = m_pendingGroups.cbegin(); it != m_pendingGroups.cend(); ++it)
+        if (m_concealedTags.contains(it.key()))
+            kept.insert(it.key(), it.value());
+    m_pendingGroups = kept;
     for (auto it = changes.cbegin(); it != changes.cend(); ++it)
         if (m_tags.contains(it.key()) && !stored.contains(it.key()))
             m_pendingGroups.insert(it.key(), it.value());
@@ -727,6 +778,9 @@ void DownloadDialog::start()
 
     m_runProfile = profileFromFields();
     m_runTags = m_tags;
+    for (const QString &tag : std::as_const(m_concealedTags))
+        if (!m_runTags.contains(tag))
+            m_runTags << tag;
     m_targetDir = folder + '/' + DownloadNames::nextFolderName(root.filePath(folder));
     m_links.clear();
     m_queue.clear();
@@ -1013,10 +1067,20 @@ void DownloadDialog::importDownloads()
     m_progress->setRange(0, 0);
     m_statusLabel->setText(tr("Додаю файли в галерею…"));
 
+    // Hidden tags while showing them is off: none of their changes is saved; the ones typed in meanwhile
+    // are not given to the files (whoever typed them must not learn they exist).
+    const QStringList guarded = m_protectedTags ? m_protectedTags() : QStringList();
+    if (!guarded.isEmpty()) {
+        for (Scanner::ImportItem &item : m_items)
+            item.tags.removeIf([&](const QString &tag) {
+                return guarded.contains(tag) && m_typedWhileConcealing.contains(tag);
+            });
+    }
+
     // The groups chosen for new tags go in first: the collection the files make is named with them.
-    QHash<QString, qint64> groups;
+    QHash<QString, TagPlace> groups;
     for (auto it = m_pendingGroups.cbegin(); it != m_pendingGroups.cend(); ++it)
-        if (m_runTags.contains(it.key()))
+        if (m_runTags.contains(it.key()) && !guarded.contains(it.key()))
             groups.insert(it.key(), it.value());
     if (!Db::prepareTagGroups(m_gallery.id, groups))
         QMessageBox::warning(this, windowTitle(), tr("Не вдалося змінити групу тегу:\n%1").arg(Db::lastError()));
@@ -1033,7 +1097,7 @@ void DownloadDialog::importDownloads()
             // Tags made in advance for their groups that no file got (nothing imported): gone again, still pending.
             QString error;
             Db::deleteUnusedTags(QSqlDatabase::database(Db::MainConnection), m_gallery.id, &error);
-            const QHash<QString, qint64> pending = m_pendingGroups; // keepPendingGroups clears the member
+            const QHash<QString, TagPlace> pending = m_pendingGroups; // keepPendingGroups clears the member
             keepPendingGroups(pending);
         }
         emit filesAdded();

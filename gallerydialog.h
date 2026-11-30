@@ -26,6 +26,9 @@ public:
     QString name() const;
     QString rootFolder() const;
     bool allowUpscale() const;
+    bool showHiddenTags() const;
+    // F12 switched it while the dialog is open.
+    void setShowHiddenTags(bool show);
     // The edited list for Db::saveTagGroups: new groups have id 0, deleted ones are missing.
     QList<TagGroup> tagGroups() const;
 
@@ -50,6 +53,7 @@ private:
     QLineEdit *m_nameEdit;
     QLineEdit *m_rootEdit;
     QCheckBox *m_allowUpscaleCheck;
+    QCheckBox *m_showHiddenTagsCheck;
     QListWidget *m_groupList; // item data: TagGroup::id
     QPushButton *m_renameGroupButton;
     QPushButton *m_deleteGroupButton;

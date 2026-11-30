@@ -15,6 +15,8 @@ struct Gallery
     QString name;
     QString rootFolder;
     bool allowUpscale = false; // viewer may enlarge images beyond their original size
+    // Off: searches find no file that has a hidden tag (TagQuery::skipHidden). F12 switches it anywhere.
+    bool showHiddenTags = true;
 };
 
 // A group of tags, as the user named and ordered it in the gallery dialog.
@@ -25,11 +27,22 @@ struct TagGroup
 };
 
 // Tags of one group (groupId 0: tags without a group), for lists that show tags group by group.
+// Hidden tags come in their own sections, after all the others.
 struct TagSection
 {
     qint64 groupId = 0;
     QString groupName;
     QStringList tags;
+    bool hidden = false;
+};
+
+// Where a tag is shown: its group (0 = none) and whether the user hid it (tags.hidden).
+struct TagPlace
+{
+    qint64 groupId = 0;
+    bool hidden = false;
+    bool operator==(const TagPlace &other) const { return groupId == other.groupId && hidden == other.hidden; }
+    bool operator!=(const TagPlace &other) const { return !(*this == other); }
 };
 
 struct ImageRecord
@@ -108,6 +121,8 @@ QList<Gallery> galleries();
 // Returns the new gallery id, or 0 on failure.
 qint64 createGallery(const Gallery &gallery);
 bool updateGallery(const Gallery &gallery);
+// Gallery::showHiddenTags alone (F12).
+bool setShowHiddenTags(qint64 galleryId, bool show);
 // Removes the gallery and everything that belongs to it (images, tags, cached thumbnails no other
 // gallery needs). Files are not touched.
 // Takes an explicit connection so it can run in a worker thread.
@@ -125,15 +140,25 @@ QList<TagGroup> tagGroups(qint64 galleryId);
 bool saveTagGroups(qint64 galleryId, const QList<TagGroup> &groups);
 // Puts the tag into the group (0: no group).
 bool setTagGroup(qint64 galleryId, const QString &tag, qint64 groupId);
-// Before files get new tags: puts the tags (tag → group, 0 = none) into their groups, creating the ones the DB
+// Hides the tag or makes it an ordinary one again.
+bool setTagHidden(qint64 galleryId, const QString &tag, bool hidden);
+// Puts the tag into the group and sets its hidden flag.
+bool setTagPlace(qint64 galleryId, const QString &tag, const TagPlace &place);
+// Before files get new tags: gives the tags their place (group, hidden), creating the ones the DB
 // doesn't know yet, so the collections the files land in are named with those groups. A created tag no file
 // gets is deleted by the next deleteUnusedTags (every tag save and import does it). One transaction.
-bool prepareTagGroups(qint64 galleryId, const QHash<QString, qint64> &groups);
+bool prepareTagGroups(qint64 galleryId, const QHash<QString, TagPlace> &places);
 // The name Collections::defaultName gives a collection with this virtual path, with the current groups.
 QString defaultCollectionName(qint64 galleryId, const QString &virtualPath);
 // Splits tags (their order kept inside each part) by group: tags without a group (also names the
-// DB doesn't know) first, then the groups in the user's order. Empty parts are left out.
+// DB doesn't know) first, then the groups in the user's order; then the hidden tags, split the same way.
+// Empty parts are left out.
 QList<TagSection> tagSections(qint64 galleryId, const QStringList &tags);
+// tagSections as the lists of the UI show them: without the hidden tags while the gallery's
+// show_hidden_tags is off (Gallery::showHiddenTags).
+QList<TagSection> shownTagSections(qint64 galleryId, const QStringList &tags);
+// The gallery's hidden tags.
+QStringList hiddenTags(qint64 galleryId);
 
 enum class SortOrder {
     Classic,     // collection: its rating, shown name, virtual path; then file name, id
@@ -152,6 +177,7 @@ struct TagQuery
     bool skipUntagged = false; // no images without tags
     bool exact = false;        // tag set is exactly `include`; exclude and skipUntagged are ignored
     qint64 collectionId = 0;   // non-zero: only the files of this collection
+    bool skipHidden = false;   // no file that has a hidden tag, whatever else is asked (Gallery::showHiddenTags off)
 };
 
 // Images of the gallery matching the query. limit < 0 means "no limit".

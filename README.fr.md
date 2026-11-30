@@ -30,7 +30,8 @@ Le programme peut gérer plusieurs galeries indépendantes. Le choix de la galer
 
 Dans la fenêtre de modification, vous pouvez changer le nom, le dossier racine et l'option
 **« Autoriser l'agrandissement des images »** : avec elle, les petites photos sont étirées pour
-remplir la visionneuse. La même fenêtre contient le bouton **« Supprimer la galerie… »**. Il
+remplir la visionneuse. L'option **« Afficher les tags cachés »** (activée par défaut) est décrite
+dans la section [Tags](#tags). La même fenêtre contient le bouton **« Supprimer la galerie… »**. Il
 efface de la base tout ce qui concerne la galerie, mais ne touche pas aux fichiers sur le disque.
 
 La liste **« Groupes de tags »** de la même fenêtre contient vos propres groupes de tags, par exemple
@@ -60,6 +61,48 @@ simplement sans groupe.
   ce n'est pas un tag et il ne peut pas être sélectionné. Pour déplacer un tag, faites un clic droit
   dessus dans la liste et choisissez **« Groupe »** → « Sans groupe » ou le groupe voulu ; le groupe
   actuel est coché. Un tag qui n'est plus utilisé nulle part est supprimé avec son appartenance au groupe.
+- **Tags cachés.** Pour ce qui ne doit pas tomber sous les yeux par hasard — les photos d'un cadeau
+  surprise, par exemple. C'est une garde contre un regard par-dessus l'épaule ou contre quelqu'un qui ouvre
+  le programme sur votre ordinateur, pas une protection : qui cherche exprès trouvera l'option (et les
+  fichiers sur le disque).
+  - **Cacher un tag.** Faites un clic droit sur un tag — dans la liste des tags de la fenêtre principale ou
+    dans la fenêtre « Ajouter des tags » — et cochez **« Caché »** (l'élément juste avant « Groupe ») ;
+    décochez pour qu'il redevienne ordinaire. Les tags cachés viennent après tous les tags ordinaires, sous
+    le titre **« Tags cachés »** (il ne peut pas être sélectionné, comme un nom de groupe), répartis dans les
+    mêmes groupes.
+  - **L'interrupteur.** La fenêtre de modification de la galerie a l'option **« Afficher les tags cachés »**,
+    activée par défaut, propre à chaque galerie et enregistrée avec « Enregistrer » comme les autres options.
+    **F12** la bascule partout dans le programme — dans la fenêtre principale et dans toute autre fenêtre, y
+    compris les fenêtres des métadonnées, « Ajouter des tags » et de téléchargement — et l'enregistre aussitôt
+    (dans une fenêtre de modification de la galerie ouverte, sa case suit). La barre d'état affiche alors
+    **« Mode : tags ordinaires »** (tags cachés non affichés) ou **« Mode : tous les tags »**. Un F12 pressé
+    pendant que le programme est occupé (une réanalyse, le chargement des miniatures…) prend effet dès la
+    fin de ce travail.
+  - **Option activée**, tout fonctionne comme avant : les tags cachés sont affichés et cherchés comme les
+    autres.
+  - **Option désactivée :**
+    - aucune recherche ne montre un fichier ayant au moins un tag caché — même si vous cherchez exactement
+      ses tags, le tag caché compris, et aussi avec « Masquer les autres tags ». Une collection ouverte de
+      tels fichiers se ferme et la liste des collections s'affiche ;
+    - les tags cachés, avec le titre « Tags cachés », disparaissent de la liste des tags de la fenêtre
+      principale, de la fenêtre « Ajouter des tags » et des listes de tags des fenêtres des métadonnées et
+      de téléchargement. Les fichiers les gardent. Pour modifier un tag caché, basculez d'abord avec F12 ;
+    - les fenêtres ouvertes suivent aussitôt, dans les deux sens : un nouvel F12 ramène les tags cachés
+      aussi dans la fenêtre « Ajouter des tags » déjà ouverte, à leur place et avec leurs coches.
+  - **Modifications non enregistrées au moment de la bascule.** C'est la bascule qui décide :
+    - un tag caché que vous avez retiré d'un fichier (ou changé de groupe, ou marqué pour suppression) sans
+      enregistrer avant la bascule garde son état : il reste sur le fichier ;
+    - les tags que vous avez vous-même cachés dans la fenêtre ouverte (nouveaux ou existants) sont
+      enregistrés normalement, de même que leur ajout aux fichiers ;
+    - un tag caché saisi (ou collé) pendant que les tags cachés ne sont pas affichés ressemble à un nouveau
+      tag ordinaire, mais rien de ce qui le concerne n'est enregistré : le fichier ne le reçoit pas, son
+      groupe et sa coche « Caché » ne changent pas, « Supprimer… » ne le supprime pas, les fichiers
+      téléchargés ne le reçoivent pas. Renommer un autre tag avec son nom ne fait rien. Pour qui l'a saisi,
+      cela ressemble à un bug plutôt qu'à un indice du tag caché.
+  - **Ce qui n'est pas caché :** la fenêtre « Rechercher les doublons… » (ses info-bulles montrent les tags
+    des fichiers), les nombres entre parenthèses de la fenêtre « Ajouter des tags », la synchronisation avec
+    un dossier et, bien sûr, les dossiers et fichiers sur le disque — un dossier nommé comme un tag caché
+    reste visible dans l'Explorateur.
 - **Ajouter des tags.** Le bouton « Ajouter des tags » de la fenêtre des métadonnées ouvre une
   fenêtre avec un champ « Nouveaux tags : » (plusieurs tags séparés par des virgules) et un tableau
   de tous les tags de la galerie, groupés comme dans la liste de la fenêtre principale : chaque
@@ -69,9 +112,10 @@ simplement sans groupe.
   ont sont grisés et ne peuvent pas être modifiés ; saisir un tel tag dans « Nouveaux tags : » le donne
   à tous les fichiers. Pendant qu'elle est ouverte, vous pouvez toujours ouvrir la photo depuis la
   fenêtre des métadonnées ; elle se ferme avec cette dernière. Un clic droit sur un tag du tableau ouvre un menu :
-  **« Supprimer… »**, après confirmation, le supprime de **tous les fichiers de la galerie** ; **« Groupe »**
-  → « Sans groupe » ou un autre groupe l'y déplace (il apparaît aussitôt dans ce groupe, le groupe actuel
-  est coché). Les deux modifient toute la galerie : ils sont enregistrés dès que vous cliquez sur
+  **« Supprimer… »**, après confirmation, le supprime de **tous les fichiers de la galerie** ; **« Caché »**
+  cache le tag ou le rend de nouveau ordinaire ; **« Groupe »** → « Sans groupe » ou un autre groupe l'y
+  déplace (il apparaît aussitôt dans ce groupe, le groupe actuel est coché). Les tags cachés viennent en
+  dernier, sous « Tags cachés ». Tout cela modifie toute la galerie : ils sont enregistrés dès que vous cliquez sur
   « Enregistrer » dans cette fenêtre (« Annuler » ici conserve le tag tel quel ; « Annuler » dans la
   fenêtre des métadonnées ne les défait plus).
 - **Copier et coller des tags.** Dans la liste des tags de cette fenêtre (aussi en modification

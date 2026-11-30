@@ -69,10 +69,11 @@ C:\Qt\Tools\CMake_64\bin\cmake.exe --build .
 - **Schema changes only through `migrations.cpp`**: append a new step function to the list,
   never edit existing steps. A DB with a newer `user_version` than `latestVersion()` is refused (not opened). At start
   `Db::repairCollections` fixes what an older version (which ignores newer schemas) may have written: files without
-  vpath_hash are retagged, collections left without files are synced away, and updated_at below added_at (0) is set to added_at. Current version: 17 (galleries; rating+name; allow_upscale; no commas in tags;
+  vpath_hash are retagged, collections left without files are synced away, and updated_at below added_at (0) is set to added_at. Current version: 18 (galleries; rating+name; allow_upscale; no commas in tags;
   normalized tag spelling; virtual path; virtual path with digits after letters; '_' in tags is a space;
   collections — images.rating dropped; collections.name_key; tag groups; download profiles; gallery settings;
-  collections.name_manual; ignored duplicates; download_profiles.attempts; images.updated_at).
+  collections.name_manual; ignored duplicates; download_profiles.attempts; images.updated_at;
+  tags.hidden + galleries.show_hidden_tags).
 - **DB reserve** (owner's rule): the last `FreeSpace::DbReserveBytes` (30 MB) of the DB's drive stay for SQLite (its
   rollback journal; no journal_mode is set). `dbReserveReached()` (free ≤ reserve) refuses at the start, with
   `reserveRefusal()`: add files/folder, `runImport` (after collecting), export into the gallery, `DownloadDialog::start`,
@@ -294,6 +295,29 @@ C:\Qt\Tools\CMake_64\bin\cmake.exe --build .
   "Об'єднати" (`FolderSync::merge`, `Direction::Merge`, owner's rule): only copies, first gallery → folder, then folder → gallery
   (recorded with folder tags), each at the source's relative path; onlyInGallery / onlyInFolder plus the other side's version of each
   `changed` file; a taken name → `name (1).ext` (`numberedName`, like import); nothing deleted or moved, no second question.
+- **Hidden tags** (owner's rule): tags.hidden (`Db::setTagHidden`; right-click menu item "Прихований", checkable, just before
+  "Група" wherever that submenu is: main tag list, tag picker). `Gallery::showHiddenTags` (galleries.show_hidden_tags, default 1,
+  `GalleryDialog` box "Показувати приховані теги", saved on its Save). Off → every search leaves out files having any hidden tag,
+  even when asked for exactly their tags (`TagQuery::skipHidden`, set by `MainWindow::searchQuery()`/`collectionQuery()`; an open
+  collection that becomes empty that way closes silently in `loadPage`). Off also drops the hidden tags, with their
+  "Приховані теги" header, from the main tag list and the tag picker (owner's rule): every UI list takes `Db::shownTagSections`.
+  Off also protects them in the tag dialogs (owner's rule: nothing may give a hidden tag away): `ImageMetaDialog` /
+  `DownloadDialog::setConcealedTags` move hidden tags (DB ones + their own pending hidden ones) out of view but keep them
+  for Save (`tags()` = shown + concealed), the picker's `setConcealHidden` hides entries with a hidden place (switched back on,
+  an open picker gets the tags it was opened without via `addMissingTags`); F12 while they are open does the same (`m_metaDialog`, `m_downloadDialog`). A hidden tag typed/pasted meanwhile
+  (`typedWhileConcealing`) shows as an ordinary new tag, never concealed. `MainWindow::protectedTags` = hidden tags minus
+  `m_madeHidden` (turned hidden by the open dialog's picker edits; reset by `beginTagDialogSession`); while off, no change
+  of a protected tag is saved: picker place changes / gallery deletions dropped in `applyGalleryTagEdits`, a removal from a
+  file undone, a typed one not added, its pending place dropped (single, bulk, download import). Renaming a tag onto a
+  hidden name does nothing (no "already exists"). Off it affects nothing else (counts, duplicates, sync…). `Db::tagSections` puts hidden tags after all ordinary ones, split into the same groups
+  (`TagSection::hidden`); the main tag list puts the unselectable header "Приховані теги" (`HiddenHeaderRole`, also a
+  `GroupHeaderRole` item, hidden by the filter when no hidden tag is shown) before them, the tag picker a bold row-wide label.
+  The picker's place changes are `TagPlace` (group + hidden): `groupChanges()`, pending ones, `Db::prepareTagGroups`
+  (creates not-stored tags with group and flag), `Db::setTagPlace`. F12 anywhere (an event filter on qApp in `MainWindow`, since a
+  shortcut doesn't fire under modal dialogs; Ctrl+F12 not needed: F12 is free) → `toggleShowHiddenTags`: written at once
+  (`Db::setShowHiddenTags`), an open `GalleryDialog` box follows (`m_galleryDialog`), tag list + page reload; while busy it is
+  remembered and done after `endBusy` (no DB write racing the job). Status bar: "Режим: звичайні теги" / "Режим: всі теги" (also
+  when the gallery dialog changed it). Purpose: protection from chance looks only, not security.
 - "Сховати чужі теги": the tag list shows `Db::tagsOfSearch` (tags of the last search's results).
 - Tag filter field (`m_tagFilterEdit`, under that checkbox): always hides list entries not containing its text
   (case-insensitive); the `<без тегів>` service entry always stays. Only the user changes the text; it is not saved between runs.

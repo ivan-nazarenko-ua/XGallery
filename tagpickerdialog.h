@@ -33,15 +33,24 @@ public:
     // The file's tags changed in the metadata dialog meanwhile: boxes the user hasn't touched follow.
     void setAssignedTags(const QStringList &tags);
 
-    // Turns on the "Група" submenu of the right-click menu. groups: all groups of the gallery, by position;
-    // pending: group changes chosen earlier and not saved yet (tag → group, 0 = none), shown as made.
-    void setTagGroups(const QList<TagGroup> &groups, const QHash<QString, qint64> &pending = {});
+    // Turns on the "Прихований" item and the "Група" submenu of the right-click menu. groups: all groups of the
+    // gallery, by position; pending: places chosen earlier and not saved yet (tag → group + hidden), shown as made.
+    void setTagGroups(const QList<TagGroup> &groups, const QHash<QString, TagPlace> &pending = {});
 
     QStringList addedTags() const;   // ticked here, the file didn't have them (new tags included)
     QStringList removedTags() const; // the file had them, cleared here
     QStringList deletedTags() const; // gallery tags the user asked to delete everywhere
-    // Tags shown in another group than the sections given to the constructor: tag → group (0 = none).
-    QHash<QString, qint64> groupChanges() const;
+    // Showing hidden tags was switched off (or on again): the hidden tags leave the table (their state is kept)
+    // or come back. A hidden tag typed into "Нові теги" meanwhile is shown among the ordinary ones.
+    void setConcealHidden(bool conceal);
+    // Hidden tags were switched on while this window shows a list made without them: the gallery's tags it
+    // doesn't show yet are added in their place (a tag deleted here stays away).
+    void addMissingTags(const QList<TagSection> &sections);
+    // Tags typed into "Нові теги" while hidden tags were concealed: the caller saves no change of a hidden tag
+    // among them (whoever typed it must not learn that it exists).
+    QStringList typedWhileConcealing() const { return m_typedWhileConcealing; }
+    // Tags shown in another place (group, hidden or not) than the sections given to the constructor.
+    QHash<QString, TagPlace> groupChanges() const;
 
 public slots:
     void accept() override;
@@ -53,8 +62,8 @@ private:
         QCheckBox *box = nullptr;
         bool inDatabase = false;   // false: typed here, only leaves this window when removed
         bool initiallyChecked = false; // the file has it: unticking removes it
-        qint64 groupId = 0;         // the group it is shown in (0 = none)
-        qint64 originalGroupId = 0; // the group it came with
+        TagPlace place;         // the group it is shown in (0 = none) and whether it is hidden
+        TagPlace originalPlace; // the place it came with
     };
 
     Entry makeEntry(const QString &tag, bool inDatabase);
@@ -66,11 +75,14 @@ private:
     qsizetype indexOf(const QCheckBox *box) const;
     void showTagMenu(QCheckBox *box, const QPoint &pos);
     void confirmDelete(QCheckBox *box);
-    void moveToGroup(QCheckBox *box, qint64 groupId);
-    // Inserts the entry into its group: groups in their order, the tags of one group alphabetically.
+    void moveTo(QCheckBox *box, const TagPlace &place);
+    // Inserts the entry into its group: ordinary tags before hidden ones, groups in their order,
+    // the tags of one group alphabetically.
     void insertEntry(const Entry &entry);
     int groupRank(qint64 groupId) const; // -1 = no group
+    int placeRank(const TagPlace &place) const;
     void layoutEntries();
+    bool isConcealed(const Entry &entry) const { return m_concealHidden && entry.place.hidden; }
     bool eventFilter(QObject *watched, QEvent *event) override;
 
     QStringList m_assignedTags;
@@ -78,10 +90,13 @@ private:
     QHash<QString, int> m_collectionCounts;
     QStringList m_deletedTags;
     bool m_groupsEditable = false; // setTagGroups was called
+    bool m_concealHidden = false;  // entries whose place is hidden are not shown
+    QStringList m_typedWhileConcealing;
     QList<qint64> m_groupOrder;           // group ids by position
     QHash<qint64, QString> m_groupNames;
     QHash<qint64, QWidget *> m_groupLabels;
-    QList<Entry> m_entries; // the tags in display order: no group first, then group by group
+    QWidget *m_hiddenLabel = nullptr; // "Приховані теги", before the first hidden tag
+    QList<Entry> m_entries; // the tags in display order: no group first, then group by group; hidden ones last
     QLineEdit *m_newTagsEdit;
     QScrollArea *m_scrollArea;
     QGridLayout *m_grid;

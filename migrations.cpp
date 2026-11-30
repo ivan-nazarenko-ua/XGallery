@@ -669,6 +669,14 @@ bool toV17UpdatedAt(Sql &s)
            && s.exec("UPDATE images SET updated_at = added_at");
 }
 
+// Hidden tags: tags.hidden = 1 marks a tag the user hid. With galleries.show_hidden_tags = 0 a search
+// finds no file that has a hidden tag (protection from casual looks, e.g. a surprise present).
+bool toV18HiddenTags(Sql &s)
+{
+    return s.exec("ALTER TABLE tags ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
+           && s.exec("ALTER TABLE galleries ADD COLUMN show_hidden_tags INTEGER NOT NULL DEFAULT 1");
+}
+
 } // namespace
 
 struct Migrations::Step
@@ -764,6 +772,7 @@ static const QList<Migrations::Step> &steps()
         {toV15IgnoredDuplicates, false},
         {toV16DownloadAttempts, false},
         {toV17UpdatedAt, false},
+        {toV18HiddenTags, false},
     };
     return list;
 }

@@ -38,6 +38,13 @@ public:
     void setTagGroups(const QList<TagGroup> &groups) { m_tagGroups = groups; }
     // The gallery's tags changed (galleryTagsEdited was handled): what the next tag picker shows.
     void setGalleryTags(const QList<TagSection> &galleryTags) { m_galleryTags = galleryTags; }
+    // Showing hidden tags is off (concealing) or on again. Off: the tags in hiddenTags (and the ones this dialog
+    // made hidden for new tags) leave its lists and the tag picker, but stay the files' tags for Save; on: they come back.
+    // Hidden tags typed or pasted while concealing stay in view (they look like any new tag).
+    void setConcealedTags(bool concealing, const QStringList &hiddenTags);
+    // Tags typed or pasted (here or in a tag picker) while concealing: the caller saves no change of a hidden tag
+    // among them.
+    QStringList typedWhileConcealing() const { return m_typedWhileConcealing; }
 
     // Viewer setting of the gallery, for images opened from this dialog.
     void setAllowUpscale(bool allow);
@@ -55,12 +62,12 @@ public:
 
     QString filePath() const { return m_filePaths.value(0); } // the first one in bulk mode
     QString fileName() const; // single-file mode: the full name the "file name" field asks for
-    QStringList tags() const;
+    QStringList tags() const; // the concealed ones included
     QStringList addedTags() const;  // compared with the tags the dialog started with
     QStringList removedTags() const;
     // Groups chosen in the tag picker for new tags the gallery doesn't have yet (tag → group, 0 = none):
     // the caller sets them after saving the tags.
-    QHash<QString, qint64> groupChanges() const { return m_groupChanges; }
+    QHash<QString, TagPlace> groupChanges() const { return m_groupChanges; }
 
 signals:
     // Double click on a tag: put it into the main window's search ("Містить").
@@ -71,7 +78,7 @@ signals:
     void exportRequested(const QString &destination);
     // Saved in the tag picker, written at once by the caller (groupChanges: tag → group, 0 = none;
     // deleted: tags to delete from the whole gallery), who then calls setGalleryTags etc.
-    void galleryTagsEdited(const QHash<QString, qint64> &groupChanges, const QStringList &deleted);
+    void galleryTagsEdited(const QHash<QString, TagPlace> &groupChanges, const QStringList &deleted);
 
 public slots:
     void done(int result) override;
@@ -85,6 +92,7 @@ private:
     void copySelectedTags();
     void pasteTags();
     void refresh();
+    void applyConcealment(); // concealing: the hidden tags go from m_tags / m_partialTags to the concealed lists
     void updatePreview();
     void openFile(int index); // click on the preview / on a row of the bulk list
     void chooseExportDestination();
@@ -92,10 +100,15 @@ private:
     QList<TagSection> m_galleryTags;
     QHash<QString, int> m_tagCollectionCounts;
     QList<TagGroup> m_tagGroups;
-    QHash<QString, qint64> m_groupChanges;
+    QHash<QString, TagPlace> m_groupChanges;
     QStringList m_partialTags;
     QStringList m_tags;
     QStringList m_initialTags;
+    bool m_concealing = false;
+    QStringList m_hiddenTags;        // the gallery's hidden tags, as setConcealedTags gave them
+    QStringList m_concealedTags;     // of m_tags: out of view while concealing, still saved
+    QStringList m_concealedPartial;  // of m_partialTags
+    QStringList m_typedWhileConcealing;
     QStringList m_filePaths;
     bool m_allowUpscale = false;
     bool m_exporting = false;

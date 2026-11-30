@@ -2,6 +2,7 @@
 #define MAINWINDOW_H
 
 #include <QMainWindow>
+#include <QPointer>
 #include <QSet>
 #include <QTimer>
 
@@ -32,6 +33,8 @@ class QToolButton;
 QT_END_NAMESPACE
 
 class BusyDialog;
+class DownloadDialog;
+class GalleryDialog;
 class ImageMetaDialog;
 
 class MainWindow : public QMainWindow
@@ -77,12 +80,13 @@ private slots:
     void showTagMenu(const QPoint &pos);
     void renameTag(const QString &oldName);
     void setTagGroup(const QString &tag, qint64 groupId); // 0: no group
+    void setTagHidden(const QString &tag, bool hidden);
     void deleteTagsFromGallery(qint64 galleryId, const QStringList &tags);
-    void setTagGroups(qint64 galleryId, const QHash<QString, qint64> &changes); // tag → group, 0 = none
+    void setTagGroups(qint64 galleryId, const QHash<QString, TagPlace> &changes); // tag → group (0 = none) + hidden
     // Before new tags are saved: their groups go in first (Db::prepareTagGroups), so the new collection is named with them.
-    void prepareTagGroups(qint64 galleryId, const QHash<QString, qint64> &groups);
+    void prepareTagGroups(qint64 galleryId, const QHash<QString, TagPlace> &groups);
     // Saved in a tag picker (metadata or download window): written at once, then the list and grid refresh.
-    void applyGalleryTagEdits(qint64 galleryId, const QHash<QString, qint64> &groupChanges, const QStringList &deleted);
+    void applyGalleryTagEdits(qint64 galleryId, const QHash<QString, TagPlace> &groupChanges, const QStringList &deleted);
 
 private:
     static constexpr int ThumbnailSize = 160;
@@ -90,6 +94,8 @@ private:
     // Tag list item data. Qt::UserRole (bool) marks the "<без тегів>" service entry.
     static constexpr int GroupHeaderRole = Qt::UserRole + 1; // bool: a group's name, not a tag
     static constexpr int TagGroupRole = Qt::UserRole + 2;    // qint64: the tag's group, 0 = none
+    static constexpr int TagHiddenRole = Qt::UserRole + 3;   // bool: a hidden tag
+    static constexpr int HiddenHeaderRole = Qt::UserRole + 4; // bool: "Приховані теги" (also a GroupHeaderRole item)
 
     void buildUi();
     void retranslateUi();
@@ -120,6 +126,20 @@ private:
     void runImport(std::function<QList<Scanner::ImportItem>()> collect);
     void reloadTags();
     void applyTagFilter();
+    // Gallery::showHiddenTags of the current gallery: stored, then the tag list and the grid follow.
+    // F12 anywhere in the program switches it (toggleShowHiddenTags; while busy, once the job is done).
+    void setShowHiddenTags(bool show);
+    void toggleShowHiddenTags();
+    void showTagModeMessage(bool showHidden); // "Режим: всі теги" / "Режим: звичайні теги"
+    bool hidesHiddenTags() const; // the current gallery's searches leave out files with hidden tags
+    // m_query as it is searched for: with skipHidden from the current gallery.
+    Db::TagQuery searchQuery() const;
+    // While hidden tags are not shown: the hidden tags no change may be saved for (owner's rule: a removal not
+    // finished before the switch is undone, one typed in meanwhile is not saved) — all hidden tags except the ones
+    // the open dialog made hidden (m_madeHidden). Empty while hidden tags are shown.
+    QStringList protectedTags(qint64 galleryId) const;
+    // Before a tag dialog opens (metadata, download): it conceals the hidden tags while they are not shown.
+    void beginTagDialogSession();
     // A page of the collection list, or of the open collection's files, starting at the offset-th
     // item (top left). Pages follow each other from there: the offset need not be a multiple of the page size.
     void loadPage(int offset);
@@ -247,5 +267,10 @@ private:
     QTimer m_busyShowTimer;
     int m_busyDepth = 0;
     bool m_reloadPending = false; // loadPage() was called while busy; done after the thumbnails load
+    bool m_toggleHiddenPending = false; // F12 while busy: switched once the job is done
+    QPointer<GalleryDialog> m_galleryDialog; // open for the current gallery: F12 ticks its box too
+    QPointer<ImageMetaDialog> m_metaDialog;     // open: F12 conceals / shows its hidden tags
+    QPointer<DownloadDialog> m_downloadDialog;  // likewise
+    QSet<QString> m_madeHidden; // tags the open tag dialog turned from ordinary (or new) into hidden
 };
 #endif // MAINWINDOW_H

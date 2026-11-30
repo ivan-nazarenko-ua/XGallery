@@ -329,20 +329,21 @@ QList<Gallery> galleries()
 {
     QList<Gallery> result;
     QSqlQuery q(mainDb());
-    if (exec(q, "SELECT id, name, root, allow_upscale FROM galleries ORDER BY name COLLATE NOCASE"))
+    if (exec(q, "SELECT id, name, root, allow_upscale, show_hidden_tags FROM galleries ORDER BY name COLLATE NOCASE"))
         while (q.next())
             result.append({q.value(0).toLongLong(), q.value(1).toString(), resolvedRoot(q.value(2).toString()),
-                           q.value(3).toBool()});
+                           q.value(3).toBool(), q.value(4).toBool()});
     return result;
 }
 
 qint64 createGallery(const Gallery &gallery)
 {
     QSqlQuery q(mainDb());
-    q.prepare("INSERT INTO galleries(name, root, allow_upscale) VALUES(?, ?, ?)");
+    q.prepare("INSERT INTO galleries(name, root, allow_upscale, show_hidden_tags) VALUES(?, ?, ?, ?)");
     q.addBindValue(gallery.name);
     q.addBindValue(storedRoot(gallery.rootFolder));
     q.addBindValue(gallery.allowUpscale ? 1 : 0);
+    q.addBindValue(gallery.showHiddenTags ? 1 : 0);
     if (!exec(q))
         return 0;
     return q.lastInsertId().toLongLong();
@@ -351,11 +352,21 @@ qint64 createGallery(const Gallery &gallery)
 bool updateGallery(const Gallery &gallery)
 {
     QSqlQuery q(mainDb());
-    q.prepare("UPDATE galleries SET name = ?, root = ?, allow_upscale = ? WHERE id = ?");
+    q.prepare("UPDATE galleries SET name = ?, root = ?, allow_upscale = ?, show_hidden_tags = ? WHERE id = ?");
     q.addBindValue(gallery.name);
     q.addBindValue(storedRoot(gallery.rootFolder));
     q.addBindValue(gallery.allowUpscale ? 1 : 0);
+    q.addBindValue(gallery.showHiddenTags ? 1 : 0);
     q.addBindValue(gallery.id);
+    return exec(q);
+}
+
+bool setShowHiddenTags(qint64 galleryId, bool show)
+{
+    QSqlQuery q(mainDb());
+    q.prepare("UPDATE galleries SET show_hidden_tags = ? WHERE id = ?");
+    q.addBindValue(show ? 1 : 0);
+    q.addBindValue(galleryId);
     return exec(q);
 }
 
@@ -504,7 +515,28 @@ bool setTagGroup(qint64 galleryId, const QString &tag, qint64 groupId)
     return exec(q);
 }
 
-bool prepareTagGroups(qint64 galleryId, const QHash<QString, qint64> &groups)
+bool setTagHidden(qint64 galleryId, const QString &tag, bool hidden)
+{
+    QSqlQuery q(mainDb());
+    q.prepare("UPDATE tags SET hidden = ? WHERE gallery_id = ? AND name = ?");
+    q.addBindValue(hidden ? 1 : 0);
+    q.addBindValue(galleryId);
+    q.addBindValue(tag);
+    return exec(q);
+}
+
+bool setTagPlace(qint64 galleryId, const QString &tag, const TagPlace &place)
+{
+    QSqlQuery q(mainDb());
+    q.prepare("UPDATE tags SET group_id = ?, hidden = ? WHERE gallery_id = ? AND name = ?");
+    q.addBindValue(place.groupId != 0 ? QVariant(place.groupId) : QVariant(QMetaType::fromType<qint64>()));
+    q.addBindValue(place.hidden ? 1 : 0);
+    q.addBindValue(galleryId);
+    q.addBindValue(tag);
+    return exec(q);
+}
+
+bool prepareTagGroups(qint64 galleryId, const QHash<QString, TagPlace> &groups)
 {
     if (groups.isEmpty())
         return true;
@@ -516,7 +548,7 @@ bool prepareTagGroups(qint64 galleryId, const QHash<QString, qint64> &groups)
     const bool ok = [&] {
         QSqlQuery insert(db), update(db);
         insert.prepare("INSERT OR IGNORE INTO tags(gallery_id, name) VALUES(?, ?)");
-        update.prepare("UPDATE tags SET group_id = ? WHERE gallery_id = ? AND name = ?");
+        update.prepare("UPDATE tags SET group_id = ?, hidden = ? WHERE gallery_id = ? AND name = ?");
         for (auto it = groups.cbegin(); it != groups.cend(); ++it) {
             const QString tag = normalizeTag(it.key());
             if (tag.isEmpty())
@@ -525,7 +557,9 @@ bool prepareTagGroups(qint64 galleryId, const QHash<QString, qint64> &groups)
             insert.addBindValue(tag);
             if (!exec(insert))
                 return false;
-            update.addBindValue(it.value() != 0 ? QVariant(it.value()) : QVariant(QMetaType::fromType<qint64>()));
+            const TagPlace &place = it.value();
+            update.addBindValue(place.groupId != 0 ? QVariant(place.groupId) : QVariant(QMetaType::fromType<qint64>()));
+            update.addBindValue(place.hidden ? 1 : 0);
             update.addBindValue(galleryId);
             update.addBindValue(tag);
             if (!exec(update))
@@ -551,22 +585,58 @@ QString defaultCollectionName(qint64 galleryId, const QString &virtualPath)
 QList<TagSection> tagSections(qint64 galleryId, const QStringList &tags)
 {
     QHash<QString, qint64> groupOf;
+    QSet<QString> hidden;
     QSqlQuery q(mainDb());
-    q.prepare("SELECT name, group_id FROM tags WHERE gallery_id = ? AND group_id IS NOT NULL");
+    q.prepare("SELECT name, group_id, hidden FROM tags WHERE gallery_id = ? AND (group_id IS NOT NULL OR hidden <> 0)");
+    q.addBindValue(galleryId);
+    if (exec(q))
+        while (q.next()) {
+            if (!q.value(1).isNull())
+                groupOf.insert(q.value(0).toString(), q.value(1).toLongLong());
+            if (q.value(2).toBool())
+                hidden.insert(q.value(0).toString());
+        }
+
+    // The ordinary sections, then the same ones again for the hidden tags.
+    const QList<TagGroup> groups = tagGroups(galleryId);
+    QList<TagSection> sections;
+    QHash<qint64, qsizetype> indexOf[2];
+    for (const bool isHidden : {false, true}) {
+        indexOf[isHidden].insert(0, sections.size());
+        sections.append({0, {}, {}, isHidden});
+        for (const TagGroup &group : groups) {
+            indexOf[isHidden].insert(group.id, sections.size());
+            sections.append({group.id, group.name, {}, isHidden});
+        }
+    }
+    for (const QString &tag : tags) {
+        const QHash<qint64, qsizetype> &index = indexOf[hidden.contains(tag)];
+        sections[index.value(groupOf.value(tag), index.value(0))].tags << tag;
+    }
+    sections.removeIf([](const TagSection &section) { return section.tags.isEmpty(); });
+    return sections;
+}
+
+QStringList hiddenTags(qint64 galleryId)
+{
+    QStringList tags;
+    QSqlQuery q(mainDb());
+    q.prepare("SELECT name FROM tags WHERE gallery_id = ? AND hidden <> 0");
     q.addBindValue(galleryId);
     if (exec(q))
         while (q.next())
-            groupOf.insert(q.value(0).toString(), q.value(1).toLongLong());
+            tags << q.value(0).toString();
+    return tags;
+}
 
-    QList<TagSection> sections{TagSection{}};
-    QHash<qint64, qsizetype> indexOf{{0, 0}};
-    for (const TagGroup &group : tagGroups(galleryId)) {
-        indexOf.insert(group.id, sections.size());
-        sections.append({group.id, group.name, {}});
-    }
-    for (const QString &tag : tags)
-        sections[indexOf.value(groupOf.value(tag), 0)].tags << tag;
-    sections.removeIf([](const TagSection &section) { return section.tags.isEmpty(); });
+QList<TagSection> shownTagSections(qint64 galleryId, const QStringList &tags)
+{
+    QList<TagSection> sections = tagSections(galleryId, tags);
+    QSqlQuery q(mainDb());
+    q.prepare("SELECT show_hidden_tags FROM galleries WHERE id = ?");
+    q.addBindValue(galleryId);
+    if (exec(q) && q.next() && !q.value(0).toBool())
+        sections.removeIf([](const TagSection &section) { return section.hidden; });
     return sections;
 }
 
@@ -609,6 +679,9 @@ static QString searchFilter(qint64 galleryId, const TagQuery &query, QVariantLis
         where << "i.vpath_hash = (SELECT c.vpath_hash FROM collections c WHERE c.id = ? AND c.gallery_id = ?)";
         *binds << query.collectionId << galleryId;
     }
+    if (query.skipHidden)
+        where << "NOT EXISTS (SELECT 1 FROM image_tags it JOIN tags t ON t.id = it.tag_id "
+                 "WHERE it.image_id = i.id AND t.hidden <> 0)";
     if (!exc.isEmpty()) {
         where << QString("i.id NOT IN (SELECT it.image_id FROM image_tags it "
                          "JOIN tags t ON t.id = it.tag_id WHERE t.gallery_id = ? AND t.name IN (%1))")

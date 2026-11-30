@@ -26,7 +26,8 @@ The program can keep several independent galleries. The gallery selector and the
 "Edit" buttons are in the top row of the main window.
 
 In the edit window you can change the name, the root folder and the **"Allow enlarging images"**
-option: with it, small photos are stretched to fill the viewer window. The same window has a
+option: with it, small photos are stretched to fill the viewer window. **"Show hidden tags"** (on by
+default) is explained in [Tags](#tags) ("Hidden tags"). The same window has a
 **"Delete gallery…"** button. It removes everything about the gallery from the database but
 leaves the files on disk untouched.
 
@@ -54,6 +55,41 @@ just stay without a group.
   italics between dashes (— People —): it is not a tag and can't be selected. To move a tag,
   right-click it in the list and choose **"Group"** → "No group" or the group you need; the current
   one is ticked. A tag that is no longer used anywhere is deleted together with its group membership.
+- **Hidden tags.** For things that must not catch the eye by chance — photos of a surprise present,
+  say. It is a guard against a look over your shoulder or someone opening the program on your computer,
+  not protection: whoever looks for it on purpose finds the option (and the files on disk).
+  - **Hiding a tag.** Right-click a tag — in the main window's tag list or in the "Add tags" window — and
+    tick **"Hidden"** (the item just before "Group"); clear the tick to make the tag ordinary again. Hidden
+    tags are listed after all the ordinary ones, under the title **"Hidden tags"** (it can't be selected, like
+    a group name), split into the same groups.
+  - **The switch.** The gallery edit window has the option **"Show hidden tags"**, on by default, its own for
+    each gallery and saved with "Save" like the other options there. **F12** switches it anywhere in the
+    program — in the main window and in any other window, the metadata, "Add tags" and download windows
+    included — and saves it at once (in an open gallery edit window its box follows). The status bar then
+    shows **"Mode: regular tags"** (hidden tags not shown) or **"Mode: all tags"**. F12 pressed while the
+    program is busy (e.g. a rescan, or thumbnails loading) takes effect as soon as that work is done.
+  - **With the option on** everything works as before: hidden tags are shown and searched like any others.
+  - **With the option off:**
+    - no search shows a file that has even one hidden tag — even when you search for exactly its tags,
+      hidden one included, and also with "Hide other tags". A collection of such files that is open closes,
+      and the collection list is shown;
+    - the hidden tags, together with the "Hidden tags" title, are gone from the main window's tag list, from
+      the "Add tags" window and from the tag lists of the metadata and download windows. The files keep them.
+      To change a hidden tag, switch with F12 first;
+    - windows that are open follow at once, both ways: pressing F12 again brings the hidden tags back into
+      the open "Add tags" window too, in their places and with their ticks.
+  - **Unsaved changes when you switch them off.** The switch decides what is saved:
+    - a hidden tag you removed from a file (or whose group you changed, or which you marked for deletion)
+      but didn't save before the switch keeps its old state: the tag stays on the file;
+    - tags you made hidden yourself in the open window (a new tag, or one that existed) are saved as usual,
+      and so is giving them to the files;
+    - a hidden tag typed (or pasted) in while hidden tags are not shown looks like an ordinary new tag, but
+      nothing about it is saved: the file doesn't get it, its group and "Hidden" tick don't change, "Delete…"
+      doesn't delete it, downloaded files don't get it. Renaming another tag to its name does nothing. To
+      whoever typed it, it looks like a glitch rather than giving the hidden tag away.
+  - **What it doesn't hide:** the "Find duplicates…" window (its tooltips show the files' tags), the counts in
+    brackets in the "Add tags" window, folder sync, and of course the folders and files on disk — a folder
+    named after a hidden tag still shows that name in Explorer.
 - **Adding tags.** The "Add tags" button in the metadata window opens a window with a "New tags:"
   field (several tags separated by commas) and a table of all the gallery's tags, grouped as in the
   main window's list: each group starts a new row with its name (in bold) before its tags. Long names wrap onto more lines; the wider the window, the more columns. The number in brackets after a tag is how many collections have it (collections, not files). The file's tags
@@ -61,9 +97,10 @@ just stay without a group.
   that only some of the selected files have are greyed out and can't be changed; typing such a tag
   into "New tags:" gives it to all the files. While it is open you can still open the photo from
   the metadata window; closing the metadata window closes it too. Right-clicking a tag in the table opens a
-  menu: **"Delete…"**, after a confirmation, deletes it from **all files of the gallery**; **"Group"** → "No
-  group" or another group moves it there (it is shown in that group right away, the current one is ticked).
-  Both change the whole gallery, so they are written as soon as you click "Save" in this window ("Cancel"
+  menu: **"Delete…"**, after a confirmation, deletes it from **all files of the gallery**; **"Hidden"** hides
+  the tag or makes it ordinary again; **"Group"** → "No group" or another group moves it there (it is shown
+  in that group right away, the current one is ticked). Hidden tags come last, under "Hidden tags".
+  All of these change the whole gallery, so they are written as soon as you click "Save" in this window ("Cancel"
   here keeps the tag as it was; "Cancel" in the metadata window no longer undoes them).
 - **Copying and pasting tags.** In the tag list of this window (also in bulk editing) select tags
   with the mouse or keyboard and press Ctrl+C, or use "Copy tags" in the right-click menu. Ctrl+V or

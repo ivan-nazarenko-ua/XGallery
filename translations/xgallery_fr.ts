@@ -902,6 +902,16 @@ puis les groupes dans cet ordre. On met un tag dans un groupe par un clic droit 
         <source>Перейменувати групу</source>
         <translation>Renommer le groupe</translation>
     </message>
+    <message>
+        <source>Показувати приховані теги</source>
+        <translation>Afficher les tags cachés</translation>
+    </message>
+    <message>
+        <source>Якщо вимкнено, пошук не знаходить жодного файлу, що має хоч один прихований тег.
+Тег приховують правим кліком у списку тегів. F12 перемикає це будь-де в програмі.</source>
+        <translation>Désactivé : la recherche ne trouve aucun fichier ayant au moins un tag caché.
+On cache un tag par un clic droit dans la liste des tags. F12 bascule ce réglage partout dans le programme.</translation>
+    </message>
 </context>
 <context>
     <name>HttpFetcher</name>
@@ -2307,6 +2317,38 @@ Dans une collection ouverte, les fichiers sont toujours classés par nom.</trans
         <translation>Double-clic : chercher ce tag seul (remplace « Contient »).
 Clic droit : choisir où ajouter.</translation>
     </message>
+    <message>
+        <source>Прихований</source>
+        <translation>Caché</translation>
+    </message>
+    <message>
+        <source>Приховані теги</source>
+        <translation>Tags cachés</translation>
+    </message>
+    <message>
+        <source>Пошук не знаходить файлів із цими тегами, коли показ прихованих тегів вимкнено (F12)</source>
+        <translation>La recherche ne trouve aucun fichier avec ces tags quand l&apos;affichage des tags cachés est désactivé (F12)</translation>
+    </message>
+    <message>
+        <source>Не вдалося змінити тег:
+%1</source>
+        <translation>Impossible de modifier le tag :
+%1</translation>
+    </message>
+    <message>
+        <source>Режим: всі теги</source>
+        <translation>Mode : tous les tags</translation>
+    </message>
+    <message>
+        <source>Режим: звичайні теги</source>
+        <translation>Mode : tags ordinaires</translation>
+    </message>
+    <message>
+        <source>Не вдалося зберегти параметр галереї:
+%1</source>
+        <translation>Impossible d&apos;enregistrer le réglage de la galerie :
+%1</translation>
+    </message>
 </context>
 <context>
     <name>Scanner</name>
@@ -2514,6 +2556,14 @@ Pour le donner à tous les fichiers, saisissez-le dans « Nouveaux tags ».</tra
         <translation>Voulez-vous vraiment supprimer le tag « %1 » de tous les fichiers de la galerie ?
 
 La suppression aura lieu quand vous cliquerez sur « Enregistrer » dans cette fenêtre.</translation>
+    </message>
+    <message>
+        <source>Прихований</source>
+        <translation>Caché</translation>
+    </message>
+    <message>
+        <source>Приховані теги</source>
+        <translation>Tags cachés</translation>
     </message>
 </context>
 </TS>

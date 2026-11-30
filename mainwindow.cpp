@@ -35,6 +35,7 @@
 #include <QHBoxLayout>
 #include <QImageReader>
 #include <QInputMethodEvent>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -160,6 +161,9 @@ MainWindow::MainWindow(QWidget *parent)
     connect(&m_busyShowTimer, &QTimer::timeout, m_busyDialog, &QDialog::show);
 
     buildUi();
+    // F12 switches hidden tags in every window of the program, modal dialogs included
+    // (a QShortcut would not fire while a modal dialog shadows the main window).
+    qApp->installEventFilter(this);
 
     if (!Db::open(Db::MainConnection).isOpen()) {
         QMessageBox::critical(this, tr("Помилка БД"),
@@ -606,7 +610,8 @@ void MainWindow::createGallery()
     if (dialog.exec() != QDialog::Accepted)
         return;
 
-    const qint64 id = Db::createGallery({0, dialog.name(), dialog.rootFolder(), dialog.allowUpscale()});
+    const qint64 id = Db::createGallery({0, dialog.name(), dialog.rootFolder(), dialog.allowUpscale(),
+                                         dialog.showHiddenTags()});
     if (id == 0) {
         QMessageBox::warning(this, tr("Помилка БД"), tr("Не вдалося створити галерею:\n%1").arg(Db::lastError()));
         return;
@@ -625,7 +630,9 @@ void MainWindow::editGallery()
     const Gallery original = *current;
 
     GalleryDialog dialog(original, galleryNamesExcept(original.id), Db::tagGroups(original.id), this);
+    m_galleryDialog = &dialog;
     const int result = dialog.exec();
+    m_galleryDialog = nullptr;
 
     if (result == GalleryDialog::DeleteRequested) {
         auto *watcher = new QFutureWatcher<QString>(this);
@@ -659,6 +666,9 @@ void MainWindow::editGallery()
     updated.name = dialog.name();
     updated.rootFolder = dialog.rootFolder();
     updated.allowUpscale = dialog.allowUpscale();
+    updated.showHiddenTags = dialog.showHiddenTags();
+    // F12 may have switched it while the dialog was open: the stored value is the one to compare with.
+    const bool modeChanged = updated.showHiddenTags != current->showHiddenTags;
     if (!Db::updateGallery(updated)) {
         QMessageBox::warning(this, tr("Помилка БД"), tr("Не вдалося зберегти галерею:\n%1").arg(Db::lastError()));
         return;
@@ -666,6 +676,8 @@ void MainWindow::editGallery()
     if (!Db::saveTagGroups(updated.id, dialog.tagGroups()))
         QMessageBox::warning(this, tr("Помилка БД"), tr("Не вдалося зберегти групи тегів:\n%1").arg(Db::lastError()));
     reloadGalleries(updated.id);
+    if (modeChanged)
+        showTagModeMessage(updated.showHiddenTags);
     if (QDir(updated.rootFolder) != QDir(original.rootFolder))
         askForRescan(tr("Кореневу папку змінено. Запустити рескан зараз?\n\n"
                         "Записи про файли, яких немає в новій папці, буде прибрано з бази."));
@@ -835,6 +847,11 @@ void MainWindow::showTagMenu(const QPoint &pos)
         menu.addSeparator();
         menu.addAction(tr("Перейменувати…"), this, [this, tag] { renameTag(tag); });
 
+        QAction *hiddenAction = menu.addAction(tr("Прихований"));
+        hiddenAction->setCheckable(true);
+        hiddenAction->setChecked(item->data(TagHiddenRole).toBool());
+        connect(hiddenAction, &QAction::triggered, this, [this, tag](bool hidden) { setTagHidden(tag, hidden); });
+
         // One group per tag: checkable items of one exclusive group, the current one ticked.
         QMenu *groupMenu = menu.addMenu(tr("Група"));
         auto *choices = new QActionGroup(groupMenu);
@@ -877,6 +894,8 @@ void MainWindow::renameTag(const QString &oldName)
             QMessageBox::warning(this, tr("Перейменувати тег"), tr("Назва тегу не може містити символи «,», «<», «>», «/» і «\\»."));
             continue;
         }
+        if (hidesHiddenTags() && Db::hiddenTags(galleryId).contains(newName))
+            return; // "already exists" would give a hidden tag away: nothing happens, like a glitch
         if (Db::allTags(galleryId).contains(newName)) {
             QMessageBox::warning(this, tr("Перейменувати тег"),
                                  tr("Тег «%1» вже існує. Перейменування скасовано.").arg(newName));
@@ -926,12 +945,26 @@ void MainWindow::reloadTags()
     noTags->setToolTip(tr("Зображення, у яких немає жодного тегу"));
     noTags->setData(Qt::UserRole, true); // marks the service entry
 
-    const QStringList tags = m_hideForeignTagsCheck->isChecked() ? Db::tagsOfSearch(gallery->id, m_query)
+    const QStringList tags = m_hideForeignTagsCheck->isChecked() ? Db::tagsOfSearch(gallery->id, searchQuery())
                                                                  : Db::allTags(gallery->id);
     // Tags without a group first, then the groups in the order set in the gallery dialog,
-    // each after a header that can't be selected and doesn't look like a tag.
-    const QList<TagSection> sections = Db::tagSections(gallery->id, tags);
+    // each after a header that can't be selected and doesn't look like a tag. Hidden tags the same way,
+    // after all the others, under a header of their own.
+    const QList<TagSection> sections = Db::shownTagSections(gallery->id, tags); // hidden ones only in "all tags" mode
+    bool hiddenHeaderAdded = false;
     for (const TagSection &section : sections) {
+        if (section.hidden && !hiddenHeaderAdded) {
+            auto *header = new QListWidgetItem(tr("Приховані теги"), m_tagList);
+            header->setFlags(Qt::NoItemFlags);
+            header->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+            QFont headerFont = header->font();
+            headerFont.setBold(true);
+            header->setFont(headerFont);
+            header->setToolTip(tr("Пошук не знаходить файлів із цими тегами, коли показ прихованих тегів вимкнено (F12)"));
+            header->setData(GroupHeaderRole, true);
+            header->setData(HiddenHeaderRole, true);
+            hiddenHeaderAdded = true;
+        }
         if (section.groupId != 0) {
             auto *header = new QListWidgetItem(QStringLiteral("— %1 —").arg(section.groupName), m_tagList);
             header->setFlags(Qt::NoItemFlags); // grey, not selectable, no double click
@@ -948,6 +981,7 @@ void MainWindow::reloadTags()
         for (const QString &tag : section.tags) {
             auto *item = new QListWidgetItem(tag, m_tagList);
             item->setData(TagGroupRole, section.groupId);
+            item->setData(TagHiddenRole, section.hidden);
         }
     }
     applyTagFilter();
@@ -958,12 +992,17 @@ void MainWindow::applyTagFilter()
     const QString text = m_tagFilterEdit->text();
     QListWidgetItem *header = nullptr; // of the group being walked
     bool groupShown = false;
+    QListWidgetItem *hiddenHeader = nullptr; // "Приховані теги"
+    bool hiddenShown = false;
     for (int i = 0; i < m_tagList->count(); ++i) {
         QListWidgetItem *item = m_tagList->item(i);
         if (item->data(GroupHeaderRole).toBool()) {
             if (header)
                 header->setHidden(!groupShown);
-            header = item;
+            const bool isHiddenHeader = item->data(HiddenHeaderRole).toBool();
+            header = isHiddenHeader ? nullptr : item; // the hidden tags without a group follow it directly
+            if (isHiddenHeader)
+                hiddenHeader = item;
             groupShown = false;
             continue;
         }
@@ -971,9 +1010,12 @@ void MainWindow::applyTagFilter()
         const bool shown = isServiceEntry || item->text().contains(text, Qt::CaseInsensitive);
         item->setHidden(!shown);
         groupShown = groupShown || shown;
+        hiddenShown = hiddenShown || (shown && item->data(TagHiddenRole).toBool());
     }
     if (header)
         header->setHidden(!groupShown); // a header stays only while some tag of its group is shown
+    if (hiddenHeader)
+        hiddenHeader->setHidden(!hiddenShown);
 }
 
 void MainWindow::setTagGroup(const QString &tag, qint64 groupId)
@@ -991,6 +1033,24 @@ void MainWindow::setTagGroup(const QString &tag, qint64 groupId)
     reloadTags();
     m_tagList->doItemsLayout(); // the layout is delayed otherwise, and the scroll range with it
     m_tagList->verticalScrollBar()->setValue(scroll);
+}
+
+void MainWindow::setTagHidden(const QString &tag, bool hidden)
+{
+    const Gallery *gallery = currentGallery();
+    if (isBusy() || !gallery)
+        return;
+    if (!Db::setTagHidden(gallery->id, tag, hidden)) {
+        QMessageBox::warning(this, tr("Помилка БД"), tr("Не вдалося змінити тег:\n%1").arg(Db::lastError()));
+        return;
+    }
+    // As with groups: the list keeps its scroll position.
+    const int scroll = m_tagList->verticalScrollBar()->value();
+    reloadTags();
+    m_tagList->doItemsLayout();
+    m_tagList->verticalScrollBar()->setValue(scroll);
+    if (hidesHiddenTags())
+        loadPage(m_offset); // its files leave (or come back to) the search result
 }
 
 QString MainWindow::absolutePath(const QString &relativePath) const
@@ -1087,6 +1147,14 @@ void MainWindow::fitGridToSize()
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
+    if (event->type() == QEvent::KeyPress) {
+        const auto *key = static_cast<QKeyEvent *>(event);
+        if (key->key() == Qt::Key_F12 && key->modifiers() == Qt::NoModifier) {
+            if (!key->isAutoRepeat())
+                toggleShowHiddenTags();
+            return true;
+        }
+    }
     if (watched == m_gridHost && event->type() == QEvent::Resize)
         fitGridToSize();
     return QMainWindow::eventFilter(watched, event);
@@ -1096,7 +1164,80 @@ Db::TagQuery MainWindow::collectionQuery() const
 {
     Db::TagQuery query;
     query.collectionId = m_openCollectionId;
+    query.skipHidden = hidesHiddenTags();
     return query;
+}
+
+Db::TagQuery MainWindow::searchQuery() const
+{
+    Db::TagQuery query = m_query;
+    query.skipHidden = hidesHiddenTags();
+    return query;
+}
+
+bool MainWindow::hidesHiddenTags() const
+{
+    const Gallery *gallery = currentGallery();
+    return gallery && !gallery->showHiddenTags;
+}
+
+QStringList MainWindow::protectedTags(qint64 galleryId) const
+{
+    if (!hidesHiddenTags())
+        return {};
+    QStringList tags = Db::hiddenTags(galleryId);
+    tags.removeIf([this](const QString &tag) { return m_madeHidden.contains(tag); });
+    return tags;
+}
+
+void MainWindow::beginTagDialogSession()
+{
+    m_madeHidden.clear();
+}
+
+void MainWindow::toggleShowHiddenTags()
+{
+    if (isBusy()) {
+        // A job's own DB writes must not wait for this one: switched once it is done (endBusy).
+        m_toggleHiddenPending = !m_toggleHiddenPending;
+        return;
+    }
+    const Gallery *gallery = currentGallery();
+    if (gallery)
+        setShowHiddenTags(!gallery->showHiddenTags);
+}
+
+void MainWindow::showTagModeMessage(bool showHidden)
+{
+    statusBar()->showMessage(showHidden ? tr("Режим: всі теги") : tr("Режим: звичайні теги"), 5000);
+}
+
+void MainWindow::setShowHiddenTags(bool show)
+{
+    const int index = m_galleryCombo->currentIndex();
+    if (index < 0 || index >= m_galleries.size())
+        return;
+    Gallery &gallery = m_galleries[index];
+    if (gallery.showHiddenTags != show) {
+        if (!Db::setShowHiddenTags(gallery.id, show)) {
+            QMessageBox::warning(QApplication::activeWindow(), tr("Помилка БД"),
+                                 tr("Не вдалося зберегти параметр галереї:\n%1").arg(Db::lastError()));
+            return;
+        }
+        gallery.showHiddenTags = show;
+    }
+    if (m_galleryDialog)
+        m_galleryDialog->setShowHiddenTags(show); // its Save must not switch it back
+    const QStringList hidden = Db::hiddenTags(gallery.id);
+    if (m_metaDialog) {
+        m_metaDialog->setGalleryTags(Db::shownTagSections(gallery.id, Db::allTags(gallery.id)));
+        m_metaDialog->setConcealedTags(!show, hidden);
+    }
+    if (m_downloadDialog)
+        m_downloadDialog->setConcealedTags(!show, hidden);
+    showTagModeMessage(show);
+    reloadTags();
+    loadPage(m_offset); // an open collection of hidden files closes there
 }
 
 QString MainWindow::collectionDisplayName(const CollectionRecord &collection)
@@ -1321,6 +1462,13 @@ void MainWindow::loadPage(int offset)
         m_pageRecords = Db::searchImages(galleryId, collectionQuery(), m_offset, pageSize(), &m_totalCount,
                                          Db::SortOrder::Classic);
         m_totalFiles = m_totalCount;
+        if (m_totalCount == 0 && hidesHiddenTags()) {
+            // Its files have a hidden tag (F12, or a tag just hidden): back to the collection list, no word why.
+            m_openCollectionId = 0;
+            updateCollectionModeUi();
+            loadPage(m_collectionsOffset);
+            return;
+        }
         for (const ImageRecord &rec : std::as_const(m_pageRecords))
             paths.append({absolutePath(rec.relativePath), rec.sha256});
         // For "select all": the files of every page that get a checkbox.
@@ -1333,7 +1481,7 @@ void MainWindow::loadPage(int offset)
     } else {
         m_pageRecords.clear();
         m_selectableIds.clear();
-        m_pageCollections = Db::searchCollections(galleryId, m_query, m_offset, pageSize(), &m_totalCount,
+        m_pageCollections = Db::searchCollections(galleryId, searchQuery(), m_offset, pageSize(), &m_totalCount,
                                                   &m_totalFiles, sortOrder());
         for (const CollectionRecord &collection : std::as_const(m_pageCollections))
             paths.append({absolutePath(collection.coverPath), collection.coverSha256});
@@ -1591,12 +1739,17 @@ void MainWindow::wireMetaDialog(ImageMetaDialog &dialog)
     dialog.setKeepExtension(m_keepExtensionAction->isChecked());
     dialog.setTagCollectionCounts(Db::tagCollectionCounts(gallery->id));
     dialog.setTagGroups(Db::tagGroups(gallery->id));
+    beginTagDialogSession();
+    m_metaDialog = &dialog;
+    if (hidesHiddenTags())
+        dialog.setConcealedTags(true, Db::hiddenTags(gallery->id));
     connect(&dialog, &ImageMetaDialog::galleryTagsEdited, this,
-            [this, &dialog, galleryId = gallery->id](const QHash<QString, qint64> &groupChanges,
+            [this, &dialog, galleryId = gallery->id](const QHash<QString, TagPlace> &groupChanges,
                                                      const QStringList &deleted) {
                 applyGalleryTagEdits(galleryId, groupChanges, deleted);
                 // The next tag picker of this dialog shows the gallery as it is now.
-                dialog.setGalleryTags(Db::tagSections(galleryId, Db::allTags(galleryId)));
+                dialog.setGalleryTags(Db::shownTagSections(galleryId, Db::allTags(galleryId)));
+                dialog.setConcealedTags(hidesHiddenTags(), Db::hiddenTags(galleryId));
                 dialog.setTagCollectionCounts(Db::tagCollectionCounts(galleryId));
             });
     connect(&dialog, &ImageMetaDialog::tagActivated, this, [this](const QString &tag) {
@@ -1748,7 +1901,7 @@ void MainWindow::editSingleImage(qint64 galleryId, const ImageRecord &record)
 
     const QString path = absolutePath(record.relativePath);
     ImageMetaDialog dialog({path}, Db::tagsForImage(record.id),
-                           Db::tagSections(galleryId, Db::allTags(galleryId)), this);
+                           Db::shownTagSections(galleryId, Db::allTags(galleryId)), this);
     wireMetaDialog(dialog);
     dialog.setIsCover(Db::isCollectionCover(galleryId, record.id));
     const int result = dialog.exec();
@@ -1760,8 +1913,23 @@ void MainWindow::editSingleImage(qint64 galleryId, const ImageRecord &record)
     if (result != QDialog::Accepted)
         return;
 
-    prepareTagGroups(galleryId, dialog.groupChanges());
-    if (!Db::saveImageMeta(galleryId, record.id, dialog.tags())) {
+    QStringList tags = dialog.tags();
+    QHash<QString, TagPlace> groups = dialog.groupChanges();
+    // Hidden tags while they are not shown: a removal is undone, one typed in is not added, no place change.
+    const QStringList guarded = protectedTags(galleryId);
+    if (!guarded.isEmpty()) {
+        const QStringList stored = Db::tagsForImage(record.id);
+        const QStringList typed = dialog.typedWhileConcealing();
+        for (const QString &tag : guarded) {
+            if (stored.contains(tag) && !tags.contains(tag))
+                tags << tag;
+            else if (!stored.contains(tag) && typed.contains(tag))
+                tags.removeAll(tag);
+            groups.remove(tag);
+        }
+    }
+    prepareTagGroups(galleryId, groups);
+    if (!Db::saveImageMeta(galleryId, record.id, tags)) {
         QMessageBox::warning(this, tr("Помилка БД"), tr("Не вдалося зберегти зміни:\n%1").arg(Db::lastError()));
         return;
     }
@@ -1780,27 +1948,41 @@ void MainWindow::editSingleImage(qint64 galleryId, const ImageRecord &record)
     loadPage(m_offset); // new tags may have moved the file to another collection
 }
 
-void MainWindow::applyGalleryTagEdits(qint64 galleryId, const QHash<QString, qint64> &groupChanges,
+void MainWindow::applyGalleryTagEdits(qint64 galleryId, const QHash<QString, TagPlace> &groupChanges,
                                       const QStringList &deleted)
 {
-    setTagGroups(galleryId, groupChanges);
-    deleteTagsFromGallery(galleryId, deleted);
+    // While hidden tags are not shown, no change of a hidden tag is saved (unless the dialog made it hidden):
+    // a change begun before the switch, or one of a hidden tag someone typed in, would give it away.
+    const QStringList hidden = Db::hiddenTags(galleryId);
+    const QStringList guarded = protectedTags(galleryId);
+    QHash<QString, TagPlace> changes;
+    for (auto it = groupChanges.cbegin(); it != groupChanges.cend(); ++it) {
+        if (guarded.contains(it.key()))
+            continue;
+        if (it.value().hidden && !hidden.contains(it.key()))
+            m_madeHidden.insert(it.key()); // hidden by the user here: its changes stay theirs
+        changes.insert(it.key(), it.value());
+    }
+    QStringList deletions = deleted;
+    deletions.removeIf([&guarded](const QString &tag) { return guarded.contains(tag); });
+    setTagGroups(galleryId, changes);
+    deleteTagsFromGallery(galleryId, deletions);
     reloadTags();
     loadPage(m_offset); // a deleted tag may have moved files to other collections
 }
 
-void MainWindow::prepareTagGroups(qint64 galleryId, const QHash<QString, qint64> &groups)
+void MainWindow::prepareTagGroups(qint64 galleryId, const QHash<QString, TagPlace> &groups)
 {
     // Not fatal: the tags are still saved, only their collection is named without the group.
     if (!Db::prepareTagGroups(galleryId, groups))
         QMessageBox::warning(this, tr("Помилка БД"), tr("Не вдалося змінити групу тегу:\n%1").arg(Db::lastError()));
 }
 
-void MainWindow::setTagGroups(qint64 galleryId, const QHash<QString, qint64> &changes)
+void MainWindow::setTagGroups(qint64 galleryId, const QHash<QString, TagPlace> &changes)
 {
     // After the tags were saved: a new tag exists only now (one no file kept is simply not found).
     for (auto it = changes.cbegin(); it != changes.cend(); ++it) {
-        if (!Db::setTagGroup(galleryId, it.key(), it.value())) {
+        if (!Db::setTagPlace(galleryId, it.key(), it.value())) {
             QMessageBox::warning(this, tr("Помилка БД"), tr("Не вдалося змінити групу тегу:\n%1").arg(Db::lastError()));
             return;
         }
@@ -1915,7 +2097,7 @@ void MainWindow::editTagsOfImages(qint64 galleryId, const QList<ImageRecord> &re
         }
     }
 
-    ImageMetaDialog dialog(paths, common, Db::tagSections(galleryId, Db::allTags(galleryId)), this);
+    ImageMetaDialog dialog(paths, common, Db::shownTagSections(galleryId, Db::allTags(galleryId)), this);
     QStringList partial; // only some of the files have them: the tag picker shows them locked
     for (const QString &tag : std::as_const(any))
         if (!common.contains(tag))
@@ -1924,12 +2106,22 @@ void MainWindow::editTagsOfImages(qint64 galleryId, const QList<ImageRecord> &re
     wireMetaDialog(dialog);
     if (dialog.exec() != QDialog::Accepted)
         return;
-    const QStringList added = dialog.addedTags();
-    const QStringList removed = dialog.removedTags();
+    QStringList added = dialog.addedTags();
+    QStringList removed = dialog.removedTags();
+    QHash<QString, TagPlace> groups = dialog.groupChanges();
+    // Hidden tags while they are not shown: no removal, none typed in added, no place change.
+    const QStringList guarded = protectedTags(galleryId);
+    const QStringList typed = dialog.typedWhileConcealing();
+    for (const QString &tag : guarded) {
+        removed.removeAll(tag);
+        if (typed.contains(tag))
+            added.removeAll(tag);
+        groups.remove(tag);
+    }
     if (added.isEmpty() && removed.isEmpty())
         return;
 
-    prepareTagGroups(galleryId, dialog.groupChanges());
+    prepareTagGroups(galleryId, groups);
     if (!Db::applyTagChanges(galleryId, ids, added, removed)) {
         QMessageBox::warning(this, tr("Помилка БД"), tr("Не вдалося зберегти зміни:\n%1").arg(Db::lastError()));
         return;
@@ -2250,14 +2442,20 @@ void MainWindow::downloadFromInternet()
         return;
     }
     DownloadDialog dialog(*gallery, this);
+    beginTagDialogSession();
+    m_downloadDialog = &dialog;
+    if (hidesHiddenTags())
+        dialog.setConcealedTags(true, Db::hiddenTags(gallery->id));
+    dialog.setProtectedTags([this, galleryId = gallery->id] { return protectedTags(galleryId); });
     connect(&dialog, &DownloadDialog::filesAdded, this, [this] {
         reloadTags();
         loadPage(0);
     });
     const qint64 galleryId = gallery->id;
     connect(&dialog, &DownloadDialog::galleryTagsEdited, this,
-            [this, galleryId](const QHash<QString, qint64> &groupChanges, const QStringList &deleted) {
+            [this, &dialog, galleryId](const QHash<QString, TagPlace> &groupChanges, const QStringList &deleted) {
                 applyGalleryTagEdits(galleryId, groupChanges, deleted);
+                dialog.setConcealedTags(hidesHiddenTags(), Db::hiddenTags(galleryId));
             });
     dialog.exec();
 }
@@ -2750,4 +2948,13 @@ void MainWindow::endBusy()
     ui->centralwidget->setEnabled(true);
     menuBar()->setEnabled(true);
     QApplication::restoreOverrideCursor();
+    if (m_toggleHiddenPending) {
+        // After the job's own finished handler (which may start the next job: then it waits for that one).
+        QTimer::singleShot(0, this, [this] {
+            if (!m_toggleHiddenPending || isBusy())
+                return;
+            m_toggleHiddenPending = false;
+            toggleShowHiddenTags();
+        });
+    }
 }

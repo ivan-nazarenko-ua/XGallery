@@ -25,6 +25,7 @@ GalleryDialog::GalleryDialog(const Gallery &gallery, const QStringList &otherNam
     , m_nameEdit(new QLineEdit(gallery.name, this))
     , m_rootEdit(new QLineEdit(QDir::toNativeSeparators(gallery.rootFolder), this))
     , m_allowUpscaleCheck(new QCheckBox(tr("Дозволити збільшення зображень"), this))
+    , m_showHiddenTagsCheck(new QCheckBox(tr("Показувати приховані теги"), this))
     , m_groupList(new QListWidget(this))
     , m_renameGroupButton(new QPushButton(tr("Перейменувати…"), this))
     , m_deleteGroupButton(new QPushButton(tr("Видалити"), this))
@@ -34,6 +35,9 @@ GalleryDialog::GalleryDialog(const Gallery &gallery, const QStringList &otherNam
     m_allowUpscaleCheck->setChecked(gallery.allowUpscale);
     m_allowUpscaleCheck->setToolTip(tr("У вікні перегляду маленькі зображення розтягуватимуться під розмір вікна.\n"
                                        "Якщо вимкнено — зображення не буде більшим за оригінал."));
+    m_showHiddenTagsCheck->setChecked(gallery.showHiddenTags);
+    m_showHiddenTagsCheck->setToolTip(tr("Якщо вимкнено, пошук не знаходить жодного файлу, що має хоч один прихований тег.\n"
+                                         "Тег приховують правим кліком у списку тегів. F12 перемикає це будь-де в програмі."));
     const bool creating = gallery.id == 0;
     setWindowTitle(creating ? tr("Нова галерея") : tr("Редагування галереї"));
     setMinimumWidth(520);
@@ -58,6 +62,7 @@ GalleryDialog::GalleryDialog(const Gallery &gallery, const QStringList &otherNam
         form->addRow(QString(), hint);
     }
     form->addRow(QString(), m_allowUpscaleCheck);
+    form->addRow(QString(), m_showHiddenTagsCheck);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     buttons->button(QDialogButtonBox::Ok)->setText(creating ? tr("Створити") : tr("Зберегти"));
@@ -198,6 +203,16 @@ QString GalleryDialog::rootFolder() const
 bool GalleryDialog::allowUpscale() const
 {
     return m_allowUpscaleCheck->isChecked();
+}
+
+bool GalleryDialog::showHiddenTags() const
+{
+    return m_showHiddenTagsCheck->isChecked();
+}
+
+void GalleryDialog::setShowHiddenTags(bool show)
+{
+    m_showHiddenTagsCheck->setChecked(show);
 }
 
 void GalleryDialog::browse()

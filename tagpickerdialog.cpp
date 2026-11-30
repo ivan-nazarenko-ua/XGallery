@@ -191,13 +191,13 @@ TagPickerDialog::TagPickerDialog(const QList<TagSection> &sections, const QStrin
     m_scrollArea->installEventFilter(this); // its width sets the number of columns
 
     for (const TagSection &section : sections) {
-        if (section.groupId != 0) {
+        if (section.groupId != 0 && !m_groupOrder.contains(section.groupId)) { // hidden tags: a group comes twice
             m_groupOrder << section.groupId;
             m_groupNames.insert(section.groupId, section.groupName);
         }
         for (const QString &tag : section.tags) {
             Entry entry = makeEntry(tag, true);
-            entry.groupId = entry.originalGroupId = section.groupId;
+            entry.place = entry.originalPlace = TagPlace{section.groupId, section.hidden};
             syncEntry(entry);
             m_entries << entry;
         }
@@ -291,16 +291,44 @@ QStringList TagPickerDialog::deletedTags() const
     return m_deletedTags;
 }
 
-QHash<QString, qint64> TagPickerDialog::groupChanges() const
+void TagPickerDialog::addMissingTags(const QList<TagSection> &sections)
 {
-    QHash<QString, qint64> changes;
+    bool added = false;
+    for (const TagSection &section : sections) {
+        for (const QString &tag : section.tags) {
+            const bool shown = std::any_of(m_entries.cbegin(), m_entries.cend(),
+                                           [&tag](const Entry &entry) { return entry.tag == tag; });
+            if (shown || m_deletedTags.contains(tag))
+                continue;
+            Entry entry = makeEntry(tag, true);
+            entry.place = entry.originalPlace = TagPlace{section.groupId, section.hidden};
+            syncEntry(entry);
+            insertEntry(entry);
+            added = true;
+        }
+    }
+    if (added)
+        layoutEntries();
+}
+
+void TagPickerDialog::setConcealHidden(bool conceal)
+{
+    if (conceal == m_concealHidden)
+        return;
+    m_concealHidden = conceal;
+    layoutEntries();
+}
+
+QHash<QString, TagPlace> TagPickerDialog::groupChanges() const
+{
+    QHash<QString, TagPlace> changes;
     for (const Entry &entry : m_entries)
-        if (entry.groupId != entry.originalGroupId)
-            changes.insert(entry.tag, entry.groupId);
+        if (entry.place != entry.originalPlace)
+            changes.insert(entry.tag, entry.place);
     return changes;
 }
 
-void TagPickerDialog::setTagGroups(const QList<TagGroup> &groups, const QHash<QString, qint64> &pending)
+void TagPickerDialog::setTagGroups(const QList<TagGroup> &groups, const QHash<QString, TagPlace> &pending)
 {
     m_groupsEditable = true;
     m_groupOrder.clear();
@@ -313,10 +341,10 @@ void TagPickerDialog::setTagGroups(const QList<TagGroup> &groups, const QHash<QS
         const qsizetype index = std::distance(m_entries.cbegin(),
                                               std::find_if(m_entries.cbegin(), m_entries.cend(),
                                                            [&it](const Entry &entry) { return entry.tag == it.key(); }));
-        if (index == m_entries.size() || (it.value() != 0 && !m_groupOrder.contains(it.value())))
+        if (index == m_entries.size() || (it.value().groupId != 0 && !m_groupOrder.contains(it.value().groupId)))
             continue; // the tag isn't shown, or its group is gone
         Entry entry = m_entries.takeAt(index);
-        entry.groupId = it.value();
+        entry.place = it.value();
         insertEntry(entry);
         moved = true;
     }
@@ -375,13 +403,27 @@ bool TagPickerDialog::addTagsFromField()
         tags << tag;
     }
     m_newTagsEdit->clear();
+    if (m_concealHidden)
+        m_typedWhileConcealing << tags;
 
     QList<Entry> fresh;
     QCheckBox *lastExisting = nullptr;
+    bool moved = false;
     for (const QString &tag : std::as_const(tags)) {
-        const auto found = std::find_if(m_entries.cbegin(), m_entries.cend(),
-                                        [&tag](const Entry &entry) { return entry.tag == tag; });
-        if (found != m_entries.cend()) {
+        auto found = std::find_if(m_entries.begin(), m_entries.end(),
+                                  [&tag](const Entry &entry) { return entry.tag == tag; });
+        if (found != m_entries.end() && isConcealed(*found)) {
+            // A concealed hidden tag typed in: shown like any ordinary tag without a group, as if it were new.
+            // (Its place change is not saved: the caller ignores hidden tags typed while concealing.)
+            Entry entry = *found;
+            m_entries.erase(found);
+            entry.place = {};
+            insertEntry(entry);
+            moved = true;
+            found = std::find_if(m_entries.begin(), m_entries.end(),
+                                 [&tag](const Entry &other) { return other.tag == tag; });
+        }
+        if (found != m_entries.end()) {
             // A locked partial tag typed here goes to all the files.
             found->box->setTristate(false);
             found->box->setEnabled(true);
@@ -404,7 +446,12 @@ bool TagPickerDialog::addTagsFromField()
         layoutEntries();
         m_scrollArea->verticalScrollBar()->setValue(0);
     } else if (lastExisting) {
-        m_scrollArea->ensureWidgetVisible(lastExisting);
+        if (moved)
+            layoutEntries();
+        QTimer::singleShot(0, this, [this, target = QPointer<QCheckBox>(lastExisting)] {
+            if (target)
+                m_scrollArea->ensureWidgetVisible(target);
+        });
     }
     return true;
 }
@@ -428,15 +475,26 @@ void TagPickerDialog::showTagMenu(QCheckBox *box, const QPoint &pos)
     menu.addAction(tr("Видалити…"), this, [this, box] { confirmDelete(box); });
 
     if (m_groupsEditable) {
-        // As in the main window's tag list: one exclusive choice, the group the tag is shown in ticked.
+        // As in the main window's tag list.
+        const TagPlace current = entry.place;
+        QAction *hiddenAction = menu.addAction(tr("Прихований"));
+        hiddenAction->setCheckable(true);
+        hiddenAction->setChecked(current.hidden);
+        connect(hiddenAction, &QAction::triggered, this, [this, box, current](bool hidden) {
+            moveTo(box, {current.groupId, hidden});
+        });
+
+        // One exclusive choice, the group the tag is shown in ticked.
         QMenu *groupMenu = menu.addMenu(tr("Група"));
         auto *choices = new QActionGroup(groupMenu);
         const auto addChoice = [&](const QString &text, qint64 groupId) {
             QAction *action = groupMenu->addAction(text);
             action->setCheckable(true);
-            action->setChecked(groupId == entry.groupId);
+            action->setChecked(groupId == current.groupId);
             choices->addAction(action);
-            connect(action, &QAction::triggered, this, [this, box, groupId] { moveToGroup(box, groupId); });
+            connect(action, &QAction::triggered, this, [this, box, groupId, current] {
+                moveTo(box, {groupId, current.hidden});
+            });
         };
         addChoice(tr("Без групи"), 0);
         if (!m_groupOrder.isEmpty())
@@ -447,13 +505,13 @@ void TagPickerDialog::showTagMenu(QCheckBox *box, const QPoint &pos)
     menu.exec(box->mapToGlobal(pos));
 }
 
-void TagPickerDialog::moveToGroup(QCheckBox *box, qint64 groupId)
+void TagPickerDialog::moveTo(QCheckBox *box, const TagPlace &place)
 {
     const qsizetype index = indexOf(box);
-    if (index < 0 || m_entries.at(index).groupId == groupId)
+    if (index < 0 || m_entries.at(index).place == place)
         return;
     Entry entry = m_entries.takeAt(index);
-    entry.groupId = groupId;
+    entry.place = place;
     insertEntry(entry);
     layoutEntries();
     // Show where it went (once the scroll area has taken the new layout).
@@ -471,11 +529,17 @@ int TagPickerDialog::groupRank(qint64 groupId) const
     return rank >= 0 ? int(rank) : int(m_groupOrder.size()); // unknown: last
 }
 
+int TagPickerDialog::placeRank(const TagPlace &place) const
+{
+    // Hidden tags after all the ordinary ones: past every group rank (-1 to m_groupOrder.size()).
+    return groupRank(place.groupId) + (place.hidden ? int(m_groupOrder.size()) + 2 : 0);
+}
+
 void TagPickerDialog::insertEntry(const Entry &entry)
 {
-    const int rank = groupRank(entry.groupId);
+    const int rank = placeRank(entry.place);
     const auto place = std::find_if(m_entries.cbegin(), m_entries.cend(), [&](const Entry &other) {
-        const int otherRank = groupRank(other.groupId);
+        const int otherRank = placeRank(other.place);
         return otherRank > rank
                || (otherRank == rank && QString::compare(entry.tag, other.tag, Qt::CaseInsensitive) < 0);
     });
@@ -534,16 +598,38 @@ void TagPickerDialog::layoutEntries()
     // A group's name only while some tag of the group is shown: it takes a cell before them.
     for (QWidget *label : std::as_const(m_groupLabels))
         label->hide();
+    if (m_hiddenLabel)
+        m_hiddenLabel->hide();
     int cell = 0;
-    qint64 group = 0;
+    TagPlace group;
+    bool hiddenLabelShown = false;
     for (const Entry &entry : std::as_const(m_entries)) {
-        if (entry.groupId != group) {
-            group = entry.groupId;
+        if (isConcealed(entry)) {
+            entry.box->hide();
+            continue;
+        }
+        entry.box->show();
+        if (entry.place != group) {
+            group = entry.place;
             // Every group starts a new row.
             if (cell % m_columns != 0)
                 cell += m_columns - cell % m_columns;
-            if (group != 0) {
-                QWidget *label = groupLabel(group);
+            if (group.hidden && !hiddenLabelShown) {
+                // The hidden tags start under a title of their own, a whole row wide.
+                if (!m_hiddenLabel) {
+                    m_hiddenLabel = new WrappingLabel(tr("Приховані теги"), m_scrollArea->widget());
+                    QFont font = m_hiddenLabel->font();
+                    font.setBold(true);
+                    font.setItalic(true);
+                    m_hiddenLabel->setFont(font);
+                }
+                m_grid->addWidget(m_hiddenLabel, cell / m_columns, 0, 1, m_columns);
+                m_hiddenLabel->show();
+                cell += m_columns;
+                hiddenLabelShown = true;
+            }
+            if (group.groupId != 0) {
+                QWidget *label = groupLabel(group.groupId);
                 m_grid->addWidget(label, cell / m_columns, cell % m_columns);
                 label->show();
                 ++cell;
