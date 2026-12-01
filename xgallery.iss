@@ -3,7 +3,7 @@
 ; Non-commercial use only.
 
 #define MyAppName "XGallery" 
-#define MyAppVersion "1.3.4"
+#define MyAppVersion "1.4.0"
 #define MyAppPublisher "Ivan Nazarenko"
 #define MyAppURL "https://github.com/ivan-nazarenko-ua/XGallery"
 #define MyAppExeName "XGallery.exe"
