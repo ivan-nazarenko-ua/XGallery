@@ -2351,6 +2351,17 @@ Clic droit : choisir où ajouter.</translation>
     </message>
 </context>
 <context>
+    <name>Migrations</name>
+    <message>
+        <source>Базу даних оновила новіша версія програми (схема %1, ця версія знає лише до %2). Встанови новішу версію XGallery.</source>
+        <translation>La base de données a été mise à jour par une version plus récente du programme (schéma %1, cette version ne connaît que jusqu&apos;à %2). Installez une version plus récente de XGallery.</translation>
+    </message>
+    <message>
+        <source>Міграція БД до версії %1 не вдалася: %2</source>
+        <translation>La mise à jour de la base de données vers la version %1 a échoué : %2</translation>
+    </message>
+</context>
+<context>
     <name>Scanner</name>
     <message>
         <source>Папка не існує: %1</source>

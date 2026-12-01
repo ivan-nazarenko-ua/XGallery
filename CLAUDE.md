@@ -20,53 +20,71 @@ C:\Qt\Tools\CMake_64\bin\cmake.exe .               # only when files were added 
 C:\Qt\Tools\CMake_64\bin\cmake.exe --build .
 ```
 
-- Keep the build free of warnings.
-- New source files (headers too, also third-party ones) go into `PROJECT_SOURCES` in `CMakeLists.txt`;
+- Keep the build free of warnings. `CMakeLists.txt` turns on strict ones for our code (`-Wall -Wextra -Wpedantic -Wshadow
+  -Wold-style-cast -Wnon-virtual-dtor -Woverloaded-virtual -Wcast-qual -Wimplicit-fallthrough -Wmissing-declarations`).
+- Sources live in `src/<module>/` (`app`, `core`, `db`, `scan`, `sync`, `download`, `ui`, `ui/mainwindow`, `ui/widgets`);
+  includes are spelled from `src/` (`#include "db/database.h"`). New source files (headers too, also third-party ones) go into
+  `PROJECT_SOURCES` in `CMakeLists.txt`, grouped by folder;
   other repo files (docs, licenses, SVG sources) into the non-building `XGalleryOtherFiles` target, so Qt Creator shows them. Windows-only libs
   (`ole32 shell32 uuid`, for Explorer thumbnails) are linked under `if(WIN32)`.
 - There are no unit tests in the repo. Verify logic with a throwaway console program in the
-  scratchpad that compiles the needed `.cpp` files (`database`, `migrations`, `scanner`,
-  `mediafiles`, `imagerotation`, `virtualpath`, `collections`, `thumbcache`; for folder sync also `foldersync`
-  (stub `Scanner::recycleFile` by compiling `scanner.cpp` with `recycleFile=realRecycleFile`, so nothing reaches the Recycle Bin); for downloads also `downloadprofile`,
-  `htmllinks`, `downloadnames`, `httpfetcher` + Qt Network; HTTP is tested against a local Python `http.server`) and sets `QCoreApplication::setApplicationName("XGalleryScanTest")`
+  scratchpad that compiles the needed `.cpp` files (`src/db/*.cpp`, `src/scan/*.cpp`, `src/core/*.cpp`, with `src/` as an include
+  dir and `third_party/` as a system one; for folder sync also `src/sync/*.cpp`
+  (stub `Scanner::recycleFile` by compiling `src/scan/recycle.cpp` with `recycleFile=realRecycleFile`, so nothing reaches the Recycle Bin); for downloads also `src/download/`
+  `downloadprofile`, `htmllinks`, `downloadnames`, `httpfetcher` + Qt Network; HTTP is tested against a local Python `http.server`) and sets `QCoreApplication::setApplicationName("XGalleryScanTest")`
   so it never touches the real DB. Delete `%APPDATA%\XGalleryScanTest` afterwards.
 - Do not put test files into the user's Recycle Bin, and do not read the user's personal files.
 - The shell Claude runs in sees a virtualized `%APPDATA%`, not the user's real DB.
+
+## Code style
+
+Code to show at a job interview, with a light touch of MISRA (it is not a pacemaker):
+- Every `if` / `else` / `for` / `while` / `do` body has braces, the opening one on the control line (`if (x) {`).
+- One class per file pair (`name.h` / `name.cpp`, named after it; tiny internal ones may be header-only). Files stay within
+  about 400–500 lines: a big class is implemented in several `.cpp` files by topic (`mainwindow_grid.cpp`, …).
+- Helpers of a module that other modules don't need go into its `detail` namespace / `*detail.h` header, or an anonymous
+  namespace in the one file that uses them; never `static` globals shared through copy and paste.
+- Comments and identifiers in English. Ukrainian UI labels quoted in comments get the English text after them:
+  `"Перервати" (Stop)`. User-visible strings always go through `tr()` / `QCoreApplication::translate`.
+- No C-style casts, no implicit fall-through, every variable initialized, `override` on overrides, `explicit` on
+  single-argument constructors, constants `constexpr` (or `inline constexpr` in headers) instead of macros.
+- Includes: own header first, then project headers, then Qt / std; only what the file uses.
 
 ## Architecture
 
 | File | Role |
 |---|---|
-| `main.cpp` | App/organization name (`Nova30`/`XGallery`) → AppData location |
-| `mainwindow.*` | Everything in the main window: gallery combo, search, sort, tag list, grid (collections, or the files of the open collection), File menu actions, busy handling |
-| `database.*` | `Db::` — connection handling, settings, galleries, search (files and collections), metadata, duplicates. GUI thread uses `Db::MainConnection` |
-| `migrations.*` | Schema versions (`PRAGMA user_version`), one step per version |
-| `scanner.*` | Worker-thread jobs: rescan, import, junk search; sha256; folder → tag rules |
-| `mediafiles.*` | File kind by extension (image / video / other) and thumbnails (videos via `IShellItemImageFactory`, others as an extension card) |
-| `imageviewer.*` | Viewer window: fit/upscale, arrows (circular), double-click full screen, right-click rotation, Delete key (only with a `DeleteHandler`, else the refusal warning) |
-| `imagerotation.*` | Saving rotations to disk (lossless for JPEG via EXIF orientation) |
-| `gallerydialog.*`, `imagemetadialog.*`, `tagpickerdialog.*`, `duplicatesdialog.*`, `collectiondialog.*`, `busydialog.*` | Dialogs. `DuplicatesDialog`: path + " (collection)" per file, tooltip = virtual path (`Db::DuplicateFile`); right click on a group → "Ігнорувати" / "Не ігнорувати" (see Duplicates rule). `ImageMetaDialog` has a bulk mode (several paths → common tags only, no name/delete/export). `TagPickerDialog` is its "Додати теги" window. `CollectionDialog` = collection name + rating. `GalleryDialog` also edits the tag groups |
-| `virtualpath.*` | Virtual path (sorted tags joined by `/`) and its sort key |
-| `collections.*` | Collections: xxh128 of the virtual path (`hashOf`), default name, `retag` (vpath/vpath_key/vpath_hash of files) and `sync` (collection rows: transfer, create, delete, covers) |
-| `downloaddialog.*` | "Завантажити з інтернету" window, two tabs ("Профіль" first: profiles + profile fields; "Завантаження": the rest + start): profiles (PuTTY-like), never-saved login/password/token, tags, root folder, the run (page → links → files one by one → `Scanner::importFiles`) |
-| `downloadprofile.*` | `DownloadProfile` (mode, tag, source attribute, classes, attributes, attempts) + JSON of one profile and of the export file |
-| `htmllinks.*` | Regex tag tokenizer (no WebKit): profile → strings → links; entities; page charset (Windows code pages when Qt has no ICU) |
-| `downloadnames.*` | Next `NNN-collection` folder, file name from a link, `file_NNN.ext`, `page_N.html/bin`, extension from Content-Type |
-| `httpfetcher.*` | One GET at a time over `QNetworkAccessManager`: manual redirects, credentials only for the page's host, 60 s transfer timeout; `retryAfterMs` (Retry-After: seconds or HTTP date vs. the answer's Date) |
-| `foldersync.*` | `FolderSync::` — "Синхронізувати з папкою": `compare` (worker) and `applyToFolder` / `applyToGallery` / `merge` (worker; the gallery side writes records in one transaction) |
-| `busyspinner.*` | `BusySpinner`: a circle of dots running round, hidden while stopped (download manager's pauses) |
-| `wrappedtext.*` | `WrappedText::layout`: text wrapped at word boundaries, else anywhere (main tag list, tag picker) |
-| `trashprompt.*` | `TrashPrompt::ask`: the question when a file can't go to the Recycle Bin (delete permanently / all such / continue / stop) |
-| `freespace.*` | `FreeSpace::` — room on drives (`available`, `driveOf`, `sameDrive`; `isOutOfSpace` after a failed write = the drive has less than the bytes + 1 MiB), `LowSpaceBytes` (100 MB, download start warning), the DB reserve (see its rule). No GUI (texts via `QCoreApplication::translate`) |
-| `thumbcache.*` | Grid thumbnails cached as `thumbs/<first 2 hex>/<sha256>.png` next to the DB (256 subfolders: FAT32 per-folder limit) (`ThumbCache::thumbnail` = load or make+store; stores only real previews of images and videos, never extension cards — a video Windows can't preview is tried again; "other" files skip the cache). All errors ignored |
+| `src/main.cpp` | App/organization name (`Nova30`/`XGallery`) → AppData location |
+| `src/ui/mainwindow/` | `MainWindow` (one class, its implementation split by topic: `mainwindow.cpp` = construction, events, busy handling; `mainwindow_ui` (widgets, texts), `_galleries`, `_search`, `_taglist`, `_hiddentags`, `_grid`, `_collections`, `_files`, `_tagedit`, `_selection`, `_tools`, `_import`, `_foldersync`), `settingskeys.h`, `roomcheck.*` (`confirmRoom`). Everything in the main window: gallery combo, search, sort, tag list, grid (collections, or the files of the open collection), File menu actions, busy handling |
+| `src/db/` | `database.h` = the `Db::` interface, implemented by topic: `connection`, `galleries`, `tags`, `taggroups`, `search`, `collectionqueries`, `images`, `duplicates`, `profilestore`; `detail.*` = helpers of the module (`Db::detail`: `exec`, `lastErrorText`, `mainDb`). `Db::` — connection handling, settings, galleries, search (files and collections), metadata, duplicates. GUI thread uses `Db::MainConnection` |
+| `src/db/migrations*`, `migrationsql.*`, `migrationsteps*` | Schema versions (runner in `migrations.cpp`, steps declared in `migrationsteps.h`, implemented in `migrationsteps1/2.cpp`, `MigrationSteps::Sql` their helper) (`PRAGMA user_version`), one step per version |
+| `src/scan/` | `scanner.h` = the `Scanner::` interface: `rescan`, `import`, `junk`, `recycle`, `folderwalk`, `names`, `records`; `scannerdetail.*`, `tagwriter.*`, `recyclesink.h` (Windows) internal. Worker-thread jobs: rescan, import, junk search; sha256; folder → tag rules |
+| `src/core/mediafiles.*` | File kind by extension (image / video / other) and thumbnails (videos via `IShellItemImageFactory`, others as an extension card) |
+| `src/ui/imageviewer.*` | Viewer window: fit/upscale, arrows (circular), double-click full screen, right-click rotation, Delete key (only with a `DeleteHandler`, else the refusal warning) |
+| `src/core/imagerotation.*` | Saving rotations to disk (lossless for JPEG via EXIF orientation) |
+| `src/ui/`: `gallerydialog.*`, `imagemetadialog*` (+ `_tags.cpp`), `tagpickerdialog*` (+ `_entries.cpp`), `duplicatesdialog.*`, `collectiondialog.*`, `busydialog.*` | Dialogs. `DuplicatesDialog`: path + " (collection)" per file, tooltip = virtual path (`Db::DuplicateFile`); right click on a group → "Ігнорувати" / "Не ігнорувати" (see Duplicates rule). `ImageMetaDialog` has a bulk mode (several paths → common tags only, no name/delete/export). `TagPickerDialog` is its "Додати теги" window. `CollectionDialog` = collection name + rating. `GalleryDialog` also edits the tag groups |
+| `src/core/virtualpath.*` | Virtual path (sorted tags joined by `/`) and its sort key |
+| `src/core/collections.*` | Collections: xxh128 of the virtual path (`hashOf`), default name, `retag` (vpath/vpath_key/vpath_hash of files) and `sync` (collection rows: transfer, create, delete, covers) |
+| `src/download/downloaddialog*` (`.cpp` = construction; `_profiles`, `_tags`, `_run`, `_import`) | "Завантажити з інтернету" window, two tabs ("Профіль" first: profiles + profile fields; "Завантаження": the rest + start): profiles (PuTTY-like), never-saved login/password/token, tags, root folder, the run (page → links → files one by one → `Scanner::importFiles`) |
+| `src/download/downloadprofile.*` | `DownloadProfile` (mode, tag, source attribute, classes, attributes, attempts) + JSON of one profile and of the export file |
+| `src/download/htmllinks.*` | Regex tag tokenizer (no WebKit): profile → strings → links; entities; page charset (Windows code pages when Qt has no ICU) |
+| `src/download/downloadnames.*` | Next `NNN-collection` folder, file name from a link, `file_NNN.ext`, `page_N.html/bin`, extension from Content-Type |
+| `src/download/httpfetcher.*` | One GET at a time over `QNetworkAccessManager`: manual redirects, credentials only for the page's host, 60 s transfer timeout; `retryAfterMs` (Retry-After: seconds or HTTP date vs. the answer's Date) |
+| `src/sync/` | `foldersync.h` = the interface (`compare.cpp`, `apply.cpp`); internal: `syncdetail.*`, `fileops.*`, `plan.h`, `progress.h`, `comscope.h`, `gallerywriter.*`, `folders.*`. `FolderSync::` — "Синхронізувати з папкою": `compare` (worker) and `applyToFolder` / `applyToGallery` / `merge` (worker; the gallery side writes records in one transaction) |
+| `src/ui/widgets/busyspinner.*` | `BusySpinner`: a circle of dots running round, hidden while stopped (download manager's pauses) |
+| `src/ui/widgets/`: `wrappedtext.*`, `wrappingitemdelegate.*`, `wrappingcheckbox.*`, `wrappinglabel.*` | `WrappedText::layout`: text wrapped at word boundaries, else anywhere; the delegate (main tag list) and the checkbox / label (tag picker) that use it |
+| `src/ui/trashprompt.*` | `TrashPrompt::ask`: the question when a file can't go to the Recycle Bin (delete permanently / all such / continue / stop) |
+| `src/core/freespace.*` | `FreeSpace::` — room on drives (`available`, `driveOf`, `sameDrive`; `isOutOfSpace` after a failed write = the drive has less than the bytes + 1 MiB), `LowSpaceBytes` (100 MB, download start warning), the DB reserve (see its rule). No GUI (texts via `QCoreApplication::translate`) |
+| `src/core/textorder.h` | `lessCaseInsensitive` (tag lists sorted for the user) |
+| `src/core/thumbcache.*` | Grid thumbnails cached as `thumbs/<first 2 hex>/<sha256>.png` next to the DB (256 subfolders: FAT32 per-folder limit) (`ThumbCache::thumbnail` = load or make+store; stores only real previews of images and videos, never extension cards — a video Windows can't preview is tried again; "other" files skip the cache). All errors ignored |
 | `licenses/`, `xgallery.iss`, `BUILD.md` (+ `.uk`, `.fr`, same language switcher as the READMEs; change all three together) | Installer (Inno Setup) and the license texts it ships. Its "Installation type" page, the first wizard page (before the license; Inno's own privileges dialog is off: `PrivilegesRequiredOverridesAllowed=commandline`): full for me = default / full for all users / portable; `/PORTABLE` (bare: `{param:}` only reads `=value`) on the command line. "For all users" restarts the setup via `ShellExecuteW` "runas" with `/ALLUSERS /LANG=<active>` (+ `/DIR=`) and closes without the exit question; declined UAC stays on the page; in admin install mode the page is skipped; preselected when only an HKLM uninstall key exists (not when silent). Full = desktop shortcut task checked by default (owner's rule). Portable = `Uninstallable=not IsPortable`, no shortcuts/tasks, the folder page always shown (`{userdocs}\XGallery Portable` suggested unless `/DIR=`), an empty `xgallery.sqlite` created next to the exe after install unless one exists (never overwritten). Uninstall asks whether to delete `%APPDATA%\Nova30\XGallery` (DB + thumbnails; default No, silent keeps it). `INSTALLER-LICENSE.txt` / `.uk.txt` / `.fr.txt` = the installer's license page per language (`LicenseFile` in `[Languages]`); everything translated except the MIT text itself, which stays English (its official language); change all three together. UTF-8 with BOM, like `xgallery.iss`, or Inno shows non-ASCII wrongly. `THIRD-PARTY-NOTICES.txt` is generated — never write it by hand: `python tools/gen_third_party_notices.py [--qt C:\Qt\<ver>]` (newest Qt by default; reads Qt's SBOM `C:\Qt\<ver>\mingw_64\sbom\*.spdx.json`, downloads SPDX texts to `%TEMP%`). Rerun it when Qt, MinGW or the deployed files change (`windeployqt --release --no-opengl-sw --no-system-d3d-compiler`); it warns about SBOM components gone missing and about `build/dist` files it doesn't cover — then extend its `WANTED` list / `COVERED` pattern / fixed sections (xxHash, MinGW runtime) |
-| `third_party/xxhash/` | Vendored xxHash 0.8.3 single header (BSD-2, used header-only via `XXH_INLINE_ALL` in `collections.cpp`) |
-| `i18n.*`, `languagedialog.*`, `translations/*.ts`, `flags/` | UI language (uk source, en/fr translations), first-start flag dialog, flag SVGs + rendered PNGs (48x32 and @2x) |
+| `third_party/xxhash/` | Vendored xxHash 0.8.3 single header (BSD-2, used header-only via `XXH_INLINE_ALL` in `src/core/collections.cpp`; a SYSTEM include dir, so it raises no warnings) |
+| `src/app/i18n.*`, `src/app/languagedialog.*`, `translations/*.ts`, `flags/` | UI language (uk source, en/fr translations), first-start flag dialog, flag SVGs + rendered PNGs (48x32 and @2x) |
 | `xgallery.ico`, `xgallery.rc`, `resources.qrc` | Program version (`xgallery.rc` VERSIONINFO; for a release change it in all three places: `xgallery.rc`, `project(... VERSION)` in `CMakeLists.txt`, `MyAppVersion` in `xgallery.iss`). Program icon, rendered from `logo.svg` (each size 16–256 px rendered directly, centred on a transparent square, PNG entries). Rebuild the .ico when the SVG changes |
 
 ## Rules that must keep holding
 
-- **Schema changes only through `migrations.cpp`**: append a new step function to the list,
+- **Schema changes only through migrations**: add a step function (`migrationsteps.h`, `migrationsteps2.cpp`), append it to the list in `migrations.cpp`,
   never edit existing steps. A DB with a newer `user_version` than `latestVersion()` is refused (not opened). At start
   `Db::repairCollections` fixes what an older version (which ignores newer schemas) may have written: files without
   vpath_hash are retagged, collections left without files are synced away, and updated_at below added_at (0) is set to added_at. Current version: 18 (galleries; rating+name; allow_upscale; no commas in tags;
@@ -117,7 +135,7 @@ C:\Qt\Tools\CMake_64\bin\cmake.exe --build .
 - **Import** (add files/folder): copy, never move; "Перервати" in the busy dialog (`BusyDialog::setStopHandler`, an
   `std::atomic_bool` passed to `Scanner::importFiles` — not `QFuture::cancel`, which would drop the stats) stops after the
   current file and commits what was copied; room: `runImport` sums the sources' sizes in the collector job and
-  `confirmRoom` (mainwindow.cpp, also used by folder sync) asks if a drive has less; a failed copy removes its target and,
+  `confirmRoom` (`ui/mainwindow/roomcheck.*`, also used by folder sync) asks if a drive has less; a failed copy removes its target and,
   when `FreeSpace::isOutOfSpace`, stops the import (`ImportStats::outOfSpace`, the rest is committed); `failed` entries are
   "source — reason"; skip duplicates (DB, same batch, or same
   name+content already in the target); name clash → `name (1).ext`; records are written
@@ -212,7 +230,7 @@ C:\Qt\Tools\CMake_64\bin\cmake.exe --build .
   `Db::tagSections` splits a tag list: no group first, then groups by position, order inside kept. A deleted unused tag loses
   its group. Main tag list: a group header item before each group (`GroupHeaderRole`, `Qt::NoItemFlags`, "— name —"), hidden by the
   filter when no tag of its group is shown; tag items carry `TagGroupRole`. Changing a tag's group keeps the list's scroll position.
-  The tag list has no horizontal scroll: `WrappingItemDelegate` (mainwindow.cpp) wraps long names (`WrappedText::layout`: word boundary, else anywhere),
+  The tag list has no horizontal scroll: `WrappingItemDelegate` (`ui/widgets/`) wraps long names (`WrappedText::layout`: word boundary, else anywhere),
   entries are as wide as the viewport, `ResizeMode::Adjust` re-lays them out on resize.
 - Tag picker (`TagPickerDialog`, from the metadata dialog): new tags (comma list) + equal columns (as many as fit, min. 150 px each; start size 800×600) of checkboxes for all gallery tags
   (long names and group names wrap like the main tag list: `WrappingCheckBox`/`WrappingLabel`, height for width;
@@ -241,7 +259,7 @@ C:\Qt\Tools\CMake_64\bin\cmake.exe --build .
   `I18n::apply` → `QEvent::LanguageChange`. `MainWindow` sets every fixed text in `retranslateUi()`
   and refreshes data texts in `changeEvent`; dialogs pick the language up when opened.
   After adding/changing UI strings: run `lupdate -no-obsolete -locations none -source-language uk
-  -target-language en|fr *.cpp *.h -ts translations/xgallery_en|fr.ts` and fill the new
+  -target-language en|fr src -ts translations/xgallery_en|fr.ts` and fill the new
   translations (the build embeds the .qm files via `qt_add_translations`). Keep 0 unfinished.
   `<без тегів>` is shown and parsed in the UI language (`noTagsDisplayName`).
 - **Download manager** (`DownloadDialog`, File menu "Завантажити з інтернету…", needs a gallery): GET only, one request at a

@@ -1,0 +1,30 @@
+# Static checks for XGallery (Qt Creator picks this file up; also: clang-tidy -p <build dir> <file>).
+# A practical subset in the spirit of the C++ Core Guidelines and MISRA C++: braces, initialization,
+# casts, overrides, likely bugs. Style checks that fight Qt idioms are left out (e.g. static QStrings: Qt allocates,
+# and out of memory ends the program anyway).
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-branch-clone,
+  -bugprone-throwing-static-initialization,
+  cppcoreguidelines-init-variables,
+  cppcoreguidelines-pro-type-cstyle-cast,
+  cppcoreguidelines-slicing,
+  google-explicit-constructor,
+  misc-redundant-expression,
+  misc-unused-using-decls,
+  modernize-use-nullptr,
+  modernize-use-override,
+  performance-for-range-copy,
+  performance-unnecessary-copy-initialization,
+  performance-unnecessary-value-param,
+  readability-braces-around-statements,
+  readability-inconsistent-declaration-parameter-name,
+  readability-misleading-indentation,
+  readability-redundant-control-flow
+HeaderFilterRegex: 'src/.*'
+CheckOptions:
+  - key: readability-braces-around-statements.ShortStatementLines
+    value: '0'

@@ -13,66 +13,143 @@ find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets Sql Concurrent Network
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets Sql Concurrent Network LinguistTools)
 
 set(PROJECT_SOURCES
-        main.cpp
-        mainwindow.cpp
-        mainwindow.h
-        mainwindow.ui
-        database.h
-        database.cpp
-        scanner.h
-        scanner.cpp
-        busydialog.h
-        busydialog.cpp
-        busyspinner.h
-        busyspinner.cpp
-        imageviewer.h
-        imageviewer.cpp
-        gallerydialog.h
-        gallerydialog.cpp
-        imagemetadialog.h
-        imagemetadialog.cpp
-        tagpickerdialog.h
-        tagpickerdialog.cpp
-        wrappedtext.h
-        wrappedtext.cpp
-        trashprompt.h
-        trashprompt.cpp
-        migrations.h
-        migrations.cpp
-        mediafiles.h
-        mediafiles.cpp
-        duplicatesdialog.h
-        duplicatesdialog.cpp
-        imagerotation.h
-        imagerotation.cpp
+        src/main.cpp
+
+        src/app/i18n.h
+        src/app/i18n.cpp
+        src/app/languagedialog.h
+        src/app/languagedialog.cpp
+
+        src/core/collections.h
+        src/core/collections.cpp
+        src/core/freespace.h
+        src/core/freespace.cpp
+        src/core/imagerotation.h
+        src/core/imagerotation.cpp
+        src/core/mediafiles.h
+        src/core/mediafiles.cpp
+        src/core/textorder.h
+        src/core/thumbcache.h
+        src/core/thumbcache.cpp
+        src/core/virtualpath.h
+        src/core/virtualpath.cpp
+
+        src/db/collectionqueries.cpp
+        src/db/connection.cpp
+        src/db/database.h
+        src/db/detail.h
+        src/db/detail.cpp
+        src/db/duplicates.cpp
+        src/db/galleries.cpp
+        src/db/images.cpp
+        src/db/migrations.h
+        src/db/migrations.cpp
+        src/db/migrationsql.h
+        src/db/migrationsql.cpp
+        src/db/migrationsteps.h
+        src/db/migrationsteps1.cpp
+        src/db/migrationsteps2.cpp
+        src/db/profilestore.cpp
+        src/db/search.cpp
+        src/db/taggroups.cpp
+        src/db/tags.cpp
+
+        src/download/downloaddialog.h
+        src/download/downloaddialog.cpp
+        src/download/downloaddialog_import.cpp
+        src/download/downloaddialog_profiles.cpp
+        src/download/downloaddialog_run.cpp
+        src/download/downloaddialog_tags.cpp
+        src/download/downloadnames.h
+        src/download/downloadnames.cpp
+        src/download/downloadprofile.h
+        src/download/downloadprofile.cpp
+        src/download/htmllinks.h
+        src/download/htmllinks.cpp
+        src/download/httpfetcher.h
+        src/download/httpfetcher.cpp
+
+        src/scan/folderwalk.cpp
+        src/scan/import.cpp
+        src/scan/junk.cpp
+        src/scan/names.cpp
+        src/scan/records.cpp
+        src/scan/recycle.cpp
+        src/scan/recyclesink.h
+        src/scan/rescan.cpp
+        src/scan/scanner.h
+        src/scan/scannerdetail.h
+        src/scan/scannerdetail.cpp
+        src/scan/tagwriter.h
+        src/scan/tagwriter.cpp
+
+        src/sync/apply.cpp
+        src/sync/compare.cpp
+        src/sync/comscope.h
+        src/sync/fileops.h
+        src/sync/fileops.cpp
+        src/sync/folders.h
+        src/sync/folders.cpp
+        src/sync/foldersync.h
+        src/sync/gallerywriter.h
+        src/sync/gallerywriter.cpp
+        src/sync/plan.h
+        src/sync/progress.h
+        src/sync/syncdetail.h
+        src/sync/syncdetail.cpp
+
+        src/ui/busydialog.h
+        src/ui/busydialog.cpp
+        src/ui/collectiondialog.h
+        src/ui/collectiondialog.cpp
+        src/ui/duplicatesdialog.h
+        src/ui/duplicatesdialog.cpp
+        src/ui/gallerydialog.h
+        src/ui/gallerydialog.cpp
+        src/ui/imagemetadialog.h
+        src/ui/imagemetadialog.cpp
+        src/ui/imagemetadialog_tags.cpp
+        src/ui/imageviewer.h
+        src/ui/imageviewer.cpp
+        src/ui/tagpickerdialog.h
+        src/ui/tagpickerdialog.cpp
+        src/ui/tagpickerdialog_entries.cpp
+        src/ui/trashprompt.h
+        src/ui/trashprompt.cpp
+
+        src/ui/mainwindow/mainwindow.h
+        src/ui/mainwindow/mainwindow.cpp
+        src/ui/mainwindow/mainwindow.ui
+        src/ui/mainwindow/mainwindow_collections.cpp
+        src/ui/mainwindow/mainwindow_files.cpp
+        src/ui/mainwindow/mainwindow_foldersync.cpp
+        src/ui/mainwindow/mainwindow_galleries.cpp
+        src/ui/mainwindow/mainwindow_grid.cpp
+        src/ui/mainwindow/mainwindow_hiddentags.cpp
+        src/ui/mainwindow/mainwindow_import.cpp
+        src/ui/mainwindow/mainwindow_search.cpp
+        src/ui/mainwindow/mainwindow_selection.cpp
+        src/ui/mainwindow/mainwindow_tagedit.cpp
+        src/ui/mainwindow/mainwindow_taglist.cpp
+        src/ui/mainwindow/mainwindow_tools.cpp
+        src/ui/mainwindow/mainwindow_ui.cpp
+        src/ui/mainwindow/roomcheck.h
+        src/ui/mainwindow/roomcheck.cpp
+        src/ui/mainwindow/settingskeys.h
+
+        src/ui/widgets/busyspinner.h
+        src/ui/widgets/busyspinner.cpp
+        src/ui/widgets/wrappedtext.h
+        src/ui/widgets/wrappedtext.cpp
+        src/ui/widgets/wrappingcheckbox.h
+        src/ui/widgets/wrappingcheckbox.cpp
+        src/ui/widgets/wrappingitemdelegate.h
+        src/ui/widgets/wrappingitemdelegate.cpp
+        src/ui/widgets/wrappinglabel.h
+        src/ui/widgets/wrappinglabel.cpp
+
         resources.qrc
-        i18n.h
-        i18n.cpp
-        languagedialog.h
-        languagedialog.cpp
-        virtualpath.h
-        virtualpath.cpp
-        collections.h
-        collections.cpp
-        collectiondialog.h
-        collectiondialog.cpp
-        thumbcache.h
-        thumbcache.cpp
         third_party/xxhash/xxhash.h
-        downloadprofile.h
-        downloadprofile.cpp
-        htmllinks.h
-        htmllinks.cpp
-        downloadnames.h
-        downloadnames.cpp
-        httpfetcher.h
-        httpfetcher.cpp
-        downloaddialog.h
-        downloaddialog.cpp
-        foldersync.h
-        foldersync.cpp
-        freespace.h
-        freespace.cpp
 )
 
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
@@ -96,6 +173,17 @@ else()
             ${PROJECT_SOURCES}
         )
     endif()
+endif()
+
+# Includes are spelled from src/ ("db/database.h"); vendored code is a system include (no warnings).
+target_include_directories(XGallery PRIVATE src)
+target_include_directories(XGallery SYSTEM PRIVATE third_party)
+
+# Strict warnings for our own code; the build must stay free of them.
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(XGallery PRIVATE
+        -Wall -Wextra -Wpedantic -Wshadow -Wold-style-cast -Wnon-virtual-dtor -Woverloaded-virtual
+        -Wcast-qual -Wimplicit-fallthrough -Wmissing-declarations)
 endif()
 
 target_link_libraries(XGallery PRIVATE
@@ -149,6 +237,7 @@ endif()
 # Files that are part of the project but not built: listed only so that IDEs (Qt Creator) show them.
 add_custom_target(XGalleryOtherFiles SOURCES
     .gitignore
+    .clang-tidy
     CLAUDE.md
     README.md
     README.uk.md
