@@ -23,6 +23,11 @@ fichiers inutiles.
 Pendant les opérations longues, une fenêtre de progression apparaît et l'interface reste
 bloquée jusqu'à la fin de l'opération.
 
+Le programme n'est pas signé numériquement et il est compilé avec MinGW ; sous Windows, il peut
+donc déclencher une fausse alerte de Windows Defender (Microsoft Defender) ou de SmartScreen. Cela
+ne signifie pas qu'il contient un virus : son code source est ouvert et vous pouvez le compiler
+vous-même.
+
 ## Galeries
 
 Le programme peut gérer plusieurs galeries indépendantes. Le choix de la galerie et les boutons

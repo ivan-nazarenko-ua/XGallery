@@ -20,6 +20,10 @@ ask it to: rotating, deleting, adding, cleaning up junk.
 During long operations a progress window appears and the interface is locked until the
 operation finishes.
 
+The program is not digitally signed and is built with MinGW, so on Windows it may trigger a false
+positive in Windows Defender (Microsoft Defender) or SmartScreen. This does not mean that it
+contains a virus: the source code is open, and you can build the program yourself.
+
 ## Galleries
 
 The program can keep several independent galleries. The gallery selector and the "New" and
